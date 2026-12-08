@@ -128,14 +128,19 @@ struct SettingsView: View {
 
     private var filenameExample: String {
         let separator = settings.filenameSeparator.rawValue
-        var parts = ["MyApp", "v1.2"]
+        var parts = ["MyApp"]
+        if settings.includeVersionInFilename {
+            parts.append("v1.2")
+        }
         if settings.isArchitectureDecorationActive {
             let label = settings.architectureLabel(for: .universal)
             if !label.isEmpty {
                 parts.append(label)
             }
         }
-        parts.append("20261208")
+        if settings.includeDateInFilename {
+            parts.append("20261208")
+        }
         return parts.joined(separator: separator) + ".dmg"
     }
 

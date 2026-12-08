@@ -64,22 +64,30 @@ enum AppInfo {
     static func defaultDMGFilename(
         for appURL: URL,
         architectureLabel: String? = nil,
-        separator: FilenameSeparator = .hyphen
+        separator: FilenameSeparator = .hyphen,
+        includesVersion: Bool = true,
+        includesDate: Bool = true
     ) -> String {
         let appName = appURL.deletingPathExtension().lastPathComponent
-        let version = version(at: appURL)
-        let dateFormatter = DateFormatter()
-        dateFormatter.locale = Locale(identifier: "en_US_POSIX")
-        dateFormatter.calendar = Calendar(identifier: .gregorian)
-        dateFormatter.dateFormat = "yyyyMMdd"
-        let dateStr = dateFormatter.string(from: Date())
-        let versionPart = version == "development" ? "development" : "v\(version)"
+        var parts = [appName]
 
-        var parts = [appName, versionPart]
+        if includesVersion {
+            let version = version(at: appURL)
+            parts.append(version == "development" ? "development" : "v\(version)")
+        }
+
         if let architectureLabel, !architectureLabel.isEmpty {
             parts.append(architectureLabel)
         }
-        parts.append(dateStr)
+
+        if includesDate {
+            let dateFormatter = DateFormatter()
+            dateFormatter.locale = Locale(identifier: "en_US_POSIX")
+            dateFormatter.calendar = Calendar(identifier: .gregorian)
+            dateFormatter.dateFormat = "yyyyMMdd"
+            parts.append(dateFormatter.string(from: Date()))
+        }
+
         return parts.joined(separator: separator.rawValue) + ".dmg"
     }
 
@@ -87,7 +95,9 @@ enum AppInfo {
     static func defaultOutputURL(
         for appURL: URL,
         architectureLabel: String? = nil,
-        separator: FilenameSeparator = .hyphen
+        separator: FilenameSeparator = .hyphen,
+        includesVersion: Bool = true,
+        includesDate: Bool = true
     ) -> URL {
         let appDirectory = appURL.deletingLastPathComponent()
         let directory: URL
@@ -102,7 +112,9 @@ enum AppInfo {
             filename: defaultDMGFilename(
                 for: appURL,
                 architectureLabel: architectureLabel,
-                separator: separator
+                separator: separator,
+                includesVersion: includesVersion,
+                includesDate: includesDate
             ),
             separator: separator
         )
@@ -162,11 +174,21 @@ class DMGViewModel: ObservableObject {
         AppSettings.shared.filenameSeparator
     }
 
+    private var includesVersionInFilename: Bool {
+        AppSettings.shared.includeVersionInFilename
+    }
+
+    private var includesDateInFilename: Bool {
+        AppSettings.shared.includeDateInFilename
+    }
+
     private func makeDefaultOutputURL(for appURL: URL) -> URL {
         AppInfo.defaultOutputURL(
             for: appURL,
             architectureLabel: architectureFilenameLabel,
-            separator: filenameSeparator
+            separator: filenameSeparator,
+            includesVersion: includesVersionInFilename,
+            includesDate: includesDateInFilename
         )
     }
 
@@ -175,7 +197,9 @@ class DMGViewModel: ObservableObject {
         return AppInfo.defaultDMGFilename(
             for: appURL,
             architectureLabel: architectureFilenameLabel,
-            separator: filenameSeparator
+            separator: filenameSeparator,
+            includesVersion: includesVersionInFilename,
+            includesDate: includesDateInFilename
         )
     }
 
@@ -636,7 +660,9 @@ enum CommandLineSupport {
         let outputURL = outputPath.map(fileURL) ?? AppInfo.defaultOutputURL(
             for: appURL,
             architectureLabel: ArchitecturePreferences.filenameLabel(for: appURL),
-            separator: FilenamePreferences.separator
+            separator: FilenamePreferences.separator,
+            includesVersion: FilenamePreferences.includesVersion,
+            includesDate: FilenamePreferences.includesDate
         )
 
         do {

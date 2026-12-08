@@ -378,6 +378,21 @@ struct ContentView: View {
                     }
                 }
 
+                Divider()
+
+                HStack(spacing: 16) {
+                    Text(L10n.tr("advanced.filename.title"))
+
+                    Spacer()
+
+                    Toggle(L10n.tr("advanced.filename.version"), isOn: $settings.includeVersionInFilename)
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+
+                    Toggle(L10n.tr("advanced.filename.date"), isOn: $settings.includeDateInFilename)
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                }
             }
             .padding(.top, 10)
         } label: {

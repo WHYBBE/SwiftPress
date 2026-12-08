@@ -252,12 +252,24 @@ enum FilenameSeparator: String, CaseIterable, Codable {
 /// GUI 与 CLI 共用的文件名分隔符设置。
 enum FilenamePreferences {
     static let separatorKey = "filename_separator"
+    static let includeVersionKey = "include_version_in_filename"
+    static let includeDateKey = "include_date_in_filename"
 
     static var separator: FilenameSeparator {
         guard let stored = Preferences.defaults.string(forKey: separatorKey) else {
             return .hyphen
         }
         return FilenameSeparator(rawValue: stored) ?? .hyphen
+    }
+
+    static var includesVersion: Bool { bool(includeVersionKey, default: true) }
+    static var includesDate: Bool { bool(includeDateKey, default: true) }
+
+    private static func bool(_ key: String, default defaultValue: Bool) -> Bool {
+        guard let value = Preferences.defaults.object(forKey: key) as? Bool else {
+            return defaultValue
+        }
+        return value
     }
 }
 
@@ -414,6 +426,26 @@ class AppSettings: ObservableObject {
         }
     }
 
+    /// 是否在文件名中包含版本号。
+    @Published var includeVersionInFilename: Bool {
+        didSet {
+            Preferences.defaults.set(
+                includeVersionInFilename,
+                forKey: FilenamePreferences.includeVersionKey
+            )
+        }
+    }
+
+    /// 是否在文件名中包含打包日期。
+    @Published var includeDateInFilename: Bool {
+        didSet {
+            Preferences.defaults.set(
+                includeDateInFilename,
+                forKey: FilenamePreferences.includeDateKey
+            )
+        }
+    }
+
     /// 架构标签是否最终会写入文件名。
     var isArchitectureDecorationActive: Bool {
         architectureDetectionEnabled && textDecorationEnabled && includeArchitectureInFilename
@@ -447,7 +479,9 @@ class AppSettings: ObservableObject {
             intelArchitectureLabel.rawValue,
             armArchitectureLabel.rawValue,
             universalArchitectureLabel.rawValue,
-            filenameSeparator.rawValue
+            filenameSeparator.rawValue,
+            String(describing: includeVersionInFilename),
+            String(describing: includeDateInFilename)
         ].joined(separator: "|")
     }
 
@@ -491,6 +525,8 @@ class AppSettings: ObservableObject {
         self.armArchitectureLabel = ArchitecturePreferences.armLabel
         self.universalArchitectureLabel = ArchitecturePreferences.universalLabel
         self.filenameSeparator = FilenamePreferences.separator
+        self.includeVersionInFilename = FilenamePreferences.includesVersion
+        self.includeDateInFilename = FilenamePreferences.includesDate
     }
 
     private static func loadWatchPaths() -> [WatchPath] {

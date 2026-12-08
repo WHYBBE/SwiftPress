@@ -73,6 +73,51 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(hyphen.hasPrefix("Separator-v2.3-aarch64-"))
     }
 
+    func testFilenameCanOmitVersionAndDate() throws {
+        let app = try makeApp(
+            named: "Optional.app",
+            executable: thinMachO(cpuType: 0x0100_000C)
+        )
+
+        let noVersion = AppInfo.defaultDMGFilename(
+            for: app,
+            architectureLabel: "aarch64",
+            separator: .hyphen,
+            includesVersion: false,
+            includesDate: true
+        )
+        XCTAssertTrue(noVersion.hasPrefix("Optional-aarch64-"))
+        XCTAssertFalse(noVersion.contains("v2.3"))
+        XCTAssertTrue(noVersion.hasSuffix(".dmg"))
+
+        let noDate = AppInfo.defaultDMGFilename(
+            for: app,
+            architectureLabel: "aarch64",
+            separator: .hyphen,
+            includesVersion: true,
+            includesDate: false
+        )
+        XCTAssertEqual(noDate, "Optional-v2.3-aarch64.dmg")
+
+        let neither = AppInfo.defaultDMGFilename(
+            for: app,
+            architectureLabel: "aarch64",
+            separator: .hyphen,
+            includesVersion: false,
+            includesDate: false
+        )
+        XCTAssertEqual(neither, "Optional-aarch64.dmg")
+
+        let nameOnly = AppInfo.defaultDMGFilename(
+            for: app,
+            architectureLabel: nil,
+            separator: .hyphen,
+            includesVersion: false,
+            includesDate: false
+        )
+        XCTAssertEqual(nameOnly, "Optional.dmg")
+    }
+
     func testUniqueOutputNameUsesSeparator() throws {
         let existing = temporaryDirectory.appendingPathComponent("Separator-1.dmg")
         try Data().write(to: existing)
