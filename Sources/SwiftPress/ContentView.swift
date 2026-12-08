@@ -341,6 +341,35 @@ struct ContentView: View {
                     .font(.callout)
                 }
 
+                Divider()
+
+                HStack(spacing: 16) {
+                    Text(L10n.tr("advanced.filename.title"))
+
+                    Spacer()
+
+                    Toggle(L10n.tr("advanced.filename.version"), isOn: $settings.includeVersionInFilename)
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+
+                    Toggle(L10n.tr("advanced.filename.date"), isOn: $settings.includeDateInFilename)
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                }
+
+                HStack(spacing: 8) {
+                    Text(L10n.tr("advanced.filename.macAffix"))
+                    Text(settings.macAffix.rawValue)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.secondary)
+
+                    Spacer()
+
+                    Toggle(L10n.tr("advanced.arch.useInFilename"), isOn: $settings.includeMacAffix)
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                }
+
                 if settings.architectureDetectionEnabled {
                     Divider()
 
@@ -376,22 +405,6 @@ struct ContentView: View {
                             .font(.caption2)
                             .foregroundColor(.secondary)
                     }
-                }
-
-                Divider()
-
-                HStack(spacing: 16) {
-                    Text(L10n.tr("advanced.filename.title"))
-
-                    Spacer()
-
-                    Toggle(L10n.tr("advanced.filename.version"), isOn: $settings.includeVersionInFilename)
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-
-                    Toggle(L10n.tr("advanced.filename.date"), isOn: $settings.includeDateInFilename)
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
                 }
             }
             .padding(.top, 10)

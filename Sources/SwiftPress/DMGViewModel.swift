@@ -66,7 +66,8 @@ enum AppInfo {
         architectureLabel: String? = nil,
         separator: FilenameSeparator = .hyphen,
         includesVersion: Bool = true,
-        includesDate: Bool = true
+        includesDate: Bool = true,
+        macAffix: MacAffix? = nil
     ) -> String {
         let appName = appURL.deletingPathExtension().lastPathComponent
         var parts = [appName]
@@ -74,6 +75,10 @@ enum AppInfo {
         if includesVersion {
             let version = version(at: appURL)
             parts.append(version == "development" ? "development" : "v\(version)")
+        }
+
+        if let macAffix {
+            parts.append(macAffix.rawValue)
         }
 
         if let architectureLabel, !architectureLabel.isEmpty {
@@ -97,7 +102,8 @@ enum AppInfo {
         architectureLabel: String? = nil,
         separator: FilenameSeparator = .hyphen,
         includesVersion: Bool = true,
-        includesDate: Bool = true
+        includesDate: Bool = true,
+        macAffix: MacAffix? = nil
     ) -> URL {
         let appDirectory = appURL.deletingLastPathComponent()
         let directory: URL
@@ -114,7 +120,8 @@ enum AppInfo {
                 architectureLabel: architectureLabel,
                 separator: separator,
                 includesVersion: includesVersion,
-                includesDate: includesDate
+                includesDate: includesDate,
+                macAffix: macAffix
             ),
             separator: separator
         )
@@ -182,13 +189,18 @@ class DMGViewModel: ObservableObject {
         AppSettings.shared.includeDateInFilename
     }
 
+    private var macAffix: MacAffix? {
+        AppSettings.shared.includeMacAffix ? AppSettings.shared.macAffix : nil
+    }
+
     private func makeDefaultOutputURL(for appURL: URL) -> URL {
         AppInfo.defaultOutputURL(
             for: appURL,
             architectureLabel: architectureFilenameLabel,
             separator: filenameSeparator,
             includesVersion: includesVersionInFilename,
-            includesDate: includesDateInFilename
+            includesDate: includesDateInFilename,
+            macAffix: macAffix
         )
     }
 
@@ -199,7 +211,8 @@ class DMGViewModel: ObservableObject {
             architectureLabel: architectureFilenameLabel,
             separator: filenameSeparator,
             includesVersion: includesVersionInFilename,
-            includesDate: includesDateInFilename
+            includesDate: includesDateInFilename,
+            macAffix: macAffix
         )
     }
 
@@ -662,7 +675,8 @@ enum CommandLineSupport {
             architectureLabel: ArchitecturePreferences.filenameLabel(for: appURL),
             separator: FilenamePreferences.separator,
             includesVersion: FilenamePreferences.includesVersion,
-            includesDate: FilenamePreferences.includesDate
+            includesDate: FilenamePreferences.includesDate,
+            macAffix: FilenamePreferences.includesMacAffix ? FilenamePreferences.macAffix : nil
         )
 
         do {

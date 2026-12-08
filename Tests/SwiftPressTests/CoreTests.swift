@@ -118,6 +118,36 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(nameOnly, "Optional.dmg")
     }
 
+    func testMacAffixOption() throws {
+        let app = try makeApp(
+            named: "Affix.app",
+            executable: thinMachO(cpuType: 0x0100_000C)
+        )
+
+        let options: [(MacAffix, String)] = [
+            (.mac, "mac"),
+            (.macOS, "macOS"),
+            (.darwin, "darwin")
+        ]
+        for (affix, value) in options {
+            let name = AppInfo.defaultDMGFilename(
+                for: app,
+                architectureLabel: "aarch64",
+                separator: .hyphen,
+                includesVersion: true,
+                includesDate: true,
+                macAffix: affix
+            )
+            XCTAssertTrue(name.hasPrefix("Affix-v2.3-\(value)-aarch64-"))
+            XCTAssertTrue(name.hasSuffix(".dmg"))
+        }
+
+        let none = AppInfo.defaultDMGFilename(for: app, architectureLabel: "aarch64")
+        XCTAssertFalse(none.contains("-mac-"))
+        XCTAssertFalse(none.contains("-macOS-"))
+        XCTAssertFalse(none.contains("-darwin-"))
+    }
+
     func testUniqueOutputNameUsesSeparator() throws {
         let existing = temporaryDirectory.appendingPathComponent("Separator-1.dmg")
         try Data().write(to: existing)

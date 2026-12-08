@@ -87,6 +87,16 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
 
+                Picker(L10n.tr("settings.filename.macAffix"), selection: $settings.macAffix) {
+                    ForEach(MacAffix.allCases, id: \.self) { affix in
+                        Text(affix.rawValue).tag(affix)
+                    }
+                }
+
+                Text(L10n.tr("settings.filename.macAffix.hint"))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
                 Text(L10n.tr("settings.filename.hint"))
                     .font(.caption)
                     .foregroundColor(.secondary)
@@ -131,6 +141,9 @@ struct SettingsView: View {
         var parts = ["MyApp"]
         if settings.includeVersionInFilename {
             parts.append("v1.2")
+        }
+        if settings.includeMacAffix {
+            parts.append(settings.macAffix.rawValue)
         }
         if settings.isArchitectureDecorationActive {
             let label = settings.architectureLabel(for: .universal)

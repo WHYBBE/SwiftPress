@@ -249,11 +249,20 @@ enum FilenameSeparator: String, CaseIterable, Codable {
     }
 }
 
+/// 文件名中的可选 Mac 平台词缀。
+enum MacAffix: String, CaseIterable, Codable {
+    case mac = "mac"
+    case macOS = "macOS"
+    case darwin = "darwin"
+}
+
 /// GUI 与 CLI 共用的文件名分隔符设置。
 enum FilenamePreferences {
     static let separatorKey = "filename_separator"
     static let includeVersionKey = "include_version_in_filename"
     static let includeDateKey = "include_date_in_filename"
+    static let macAffixKey = "mac_affix"
+    static let includeMacAffixKey = "include_mac_affix"
 
     static var separator: FilenameSeparator {
         guard let stored = Preferences.defaults.string(forKey: separatorKey) else {
@@ -264,6 +273,21 @@ enum FilenamePreferences {
 
     static var includesVersion: Bool { bool(includeVersionKey, default: true) }
     static var includesDate: Bool { bool(includeDateKey, default: true) }
+
+    static var includesMacAffix: Bool {
+        if let value = Preferences.defaults.object(forKey: includeMacAffixKey) as? Bool {
+            return value
+        }
+        // 旧版本没有独立开关：之前保存过非空词缀就视为启用。
+        return !(Preferences.defaults.string(forKey: macAffixKey)?.isEmpty ?? true)
+    }
+
+    static var macAffix: MacAffix {
+        guard let stored = Preferences.defaults.string(forKey: macAffixKey) else {
+            return .mac
+        }
+        return MacAffix(rawValue: stored) ?? .mac
+    }
 
     private static func bool(_ key: String, default defaultValue: Bool) -> Bool {
         guard let value = Preferences.defaults.object(forKey: key) as? Bool else {
@@ -446,6 +470,23 @@ class AppSettings: ObservableObject {
         }
     }
 
+    /// 是否在文件名中添加 Mac 平台词缀。
+    @Published var includeMacAffix: Bool {
+        didSet {
+            Preferences.defaults.set(
+                includeMacAffix,
+                forKey: FilenamePreferences.includeMacAffixKey
+            )
+        }
+    }
+
+    /// 文件名中使用的 Mac 平台词缀。
+    @Published var macAffix: MacAffix {
+        didSet {
+            Preferences.defaults.set(macAffix.rawValue, forKey: FilenamePreferences.macAffixKey)
+        }
+    }
+
     /// 架构标签是否最终会写入文件名。
     var isArchitectureDecorationActive: Bool {
         architectureDetectionEnabled && textDecorationEnabled && includeArchitectureInFilename
@@ -481,7 +522,9 @@ class AppSettings: ObservableObject {
             universalArchitectureLabel.rawValue,
             filenameSeparator.rawValue,
             String(describing: includeVersionInFilename),
-            String(describing: includeDateInFilename)
+            String(describing: includeDateInFilename),
+            String(describing: includeMacAffix),
+            macAffix.rawValue
         ].joined(separator: "|")
     }
 
@@ -527,6 +570,8 @@ class AppSettings: ObservableObject {
         self.filenameSeparator = FilenamePreferences.separator
         self.includeVersionInFilename = FilenamePreferences.includesVersion
         self.includeDateInFilename = FilenamePreferences.includesDate
+        self.includeMacAffix = FilenamePreferences.includesMacAffix
+        self.macAffix = FilenamePreferences.macAffix
     }
 
     private static func loadWatchPaths() -> [WatchPath] {
