@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import CoreServices
+import Darwin
 
 /// 监听目录中发现的一个候选文件。
 struct DiscoveredApp: Identifiable, Equatable, Sendable {
@@ -59,6 +60,8 @@ final class WatchManager: ObservableObject {
     @Published private(set) var unreadablePaths: Set<String> = []
     /// 是否正在做全量扫描（大目录较慢）。
     @Published private(set) var isScanning = false
+    /// 正在延迟复查的项目，避免把拷贝中的 app 误判为无效。
+    @Published private(set) var pendingValidationPaths: Set<String> = []
     /// 已接收到的 FSEvents 事件数（用于确认实时监听是否生效）。
     @Published private(set) var eventCount = 0
 
@@ -69,6 +72,7 @@ final class WatchManager: ObservableObject {
 
     private var scanGeneration = 0
     private var scanTask: Task<Void, Never>?
+    private var recheckTasks: [String: Task<Void, Never>] = [:]
 
     private var pollTask: Task<Void, Never>?
     private var syncTask: Task<Void, Never>?
@@ -92,7 +96,15 @@ final class WatchManager: ObservableObject {
     }
 
     private func applySync(_ watchPaths: [WatchPath]) {
-        let newActiveWatchPaths = watchPaths.filter { $0.enabled && !$0.path.isEmpty }
+        // FSEvents 返回的是真实路径；统一解析符号链接（例如 /tmp → /private/tmp），
+        // 否则基于事件路径的增量更新和单项复查会匹配不到。
+        let newActiveWatchPaths = watchPaths
+            .filter { $0.enabled && !$0.path.isEmpty }
+            .map { watchPath -> WatchPath in
+                var normalized = watchPath
+                normalized.path = Self.canonicalPath(watchPath.path)
+                return normalized
+            }
         let configurationChanged = newActiveWatchPaths != activeWatchPaths
 
         activeWatchPaths = newActiveWatchPaths
@@ -117,6 +129,15 @@ final class WatchManager: ObservableObject {
     func select(_ id: String) {
         selectedID = id
         newIDs.remove(id)
+    }
+
+    /// 仅重新扫描列表中的某一项，用于“非 .app”提示旁的手动重试。
+    func refreshItem(_ id: String) {
+        guard let item = discovered.first(where: { $0.id == id }) else { return }
+        let path = item.url.path
+        recheckTasks[path]?.cancel()
+        recheckTasks.removeValue(forKey: path)
+        recheckItem(at: path, allowDowngrade: true)
     }
 
     /// 低频兜底轮询，仅做周期性校正（正常情况下靠 FSEvents 实时更新）。
@@ -220,15 +241,43 @@ final class WatchManager: ObservableObject {
         var changed = false
 
         for path in paths {
+            // 包内文件变化（例如正在写入 Info.plist）：对所属的已发现 .app 做延迟复查。
+            if let appPath = discovered.first(where: {
+                path.hasPrefix($0.url.path + "/")
+            })?.url.path {
+                if let index = discovered.firstIndex(where: { $0.url.path == appPath }),
+                   !discovered[index].isApplication {
+                    pendingValidationPaths.insert(appPath)
+                }
+                scheduleRecheck(for: appPath)
+                continue
+            }
+
             if fileManager.fileExists(atPath: path) {
                 guard candidateMatches(path) else { continue }
-                if !discovered.contains(where: { $0.url.path == path }) {
-                    discovered.append(DiscoveredApp(url: URL(fileURLWithPath: path)))
+
+                if let index = discovered.firstIndex(where: { $0.url.path == path }) {
+                    // 已存在的项可能正在被覆盖或拷贝；先保留当前状态，延迟复查。
+                    if !discovered[index].isApplication {
+                        pendingValidationPaths.insert(path)
+                    }
+                    scheduleRecheck(for: path)
+                } else {
+                    let item = DiscoveredApp(url: URL(fileURLWithPath: path))
+                    discovered.append(item)
+                    if !item.isApplication {
+                        pendingValidationPaths.insert(path)
+                    }
+                    scheduleRecheck(for: path)
                     changed = true
                 }
             } else {
                 // 路径已删除（可能是文件夹）：连同其下所有已发现项一并移除，
                 // 不要求该路径本身扩展名匹配。
+                recheckTasks[path]?.cancel()
+                recheckTasks.removeValue(forKey: path)
+                pendingValidationPaths.remove(path)
+
                 let before = discovered.count
                 discovered.removeAll { $0.url.path == path || $0.url.path.hasPrefix(path + "/") }
                 if discovered.count != before {
@@ -239,6 +288,64 @@ final class WatchManager: ObservableObject {
 
         if changed {
             finalizeChanges()
+        }
+    }
+
+    /// 延迟复查单个路径。拷贝中的 .app 可能在 Info.plist 出现前就被 FSEvents 看到，
+    /// 通过多次退避复查，避免瞬间误判为无效。
+    private func scheduleRecheck(for path: String) {
+        recheckTasks[path]?.cancel()
+        recheckTasks[path] = Task { [weak self] in
+            let delays: [Duration] = [
+                .milliseconds(600),
+                .milliseconds(1000),
+                .milliseconds(1500)
+            ]
+            for (index, delay) in delays.enumerated() {
+                do {
+                    try await Task.sleep(for: delay)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, let self else { return }
+
+                let isFinal = index == delays.count - 1
+                self.recheckItem(at: path, allowDowngrade: isFinal)
+
+                guard self.discovered.contains(where: { $0.url.path == path }) else {
+                    return
+                }
+                if self.discovered.first(where: { $0.url.path == path })?.isApplication == true {
+                    return
+                }
+            }
+        }
+    }
+
+    /// 重新读取单项的版本、架构和有效性。
+    /// - Parameter allowDowngrade: 为 false 时，已有效的项不会因为瞬时读取失败而变成“非 .app”。
+    private func recheckItem(at path: String, allowDowngrade: Bool) {
+        guard let index = discovered.firstIndex(where: { $0.url.path == path }) else {
+            pendingValidationPaths.remove(path)
+            return
+        }
+        let existing = discovered[index]
+        let url = existing.url
+
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            discovered.remove(at: index)
+            pendingValidationPaths.remove(path)
+            finalizeChanges()
+            return
+        }
+
+        let refreshed = DiscoveredApp(url: url)
+        if refreshed.isApplication || allowDowngrade || !existing.isApplication {
+            discovered[index] = refreshed
+            finalizeChanges()
+        }
+        if refreshed.isApplication || allowDowngrade {
+            pendingValidationPaths.remove(path)
         }
     }
 
@@ -266,6 +373,15 @@ final class WatchManager: ObservableObject {
             }
         }
         return false
+    }
+
+    /// 解析真实路径，与 FSEvents 返回的路径保持一致（例如 /tmp → /private/tmp）。
+    private nonisolated static func canonicalPath(_ path: String) -> String {
+        if let resolved = realpath(path, nil) {
+            defer { free(resolved) }
+            return String(cString: resolved)
+        }
+        return URL(fileURLWithPath: path).standardizedFileURL.path
     }
 
     private nonisolated static let packageExtensions: Set<String> = [
@@ -314,7 +430,9 @@ final class WatchManager: ObservableObject {
     /// 边扫边发布部分结果，让大目录也能较快看到内容。
     private func publishPartial(_ partial: [DiscoveredApp], generation: Int) {
         guard generation == scanGeneration, isScanning else { return }
-        discovered = deduplicated(partial)
+        let items = deduplicated(partial)
+        discovered = items
+        pendingValidationPaths = Set(items.filter { !$0.isApplication }.map(\.id))
     }
 
     /// 纯计算、无 UI 依赖，可安全地在后台运行。
@@ -411,7 +529,14 @@ final class WatchManager: ObservableObject {
 
     /// 在主线程合并全量扫描结果。
     private func applyScan(_ matches: [DiscoveredApp]) {
+        recheckTasks.values.forEach { $0.cancel() }
+        recheckTasks.removeAll()
+
         discovered = deduplicated(matches)
+        pendingValidationPaths = Set(discovered.filter { !$0.isApplication }.map(\.id))
+        for path in pendingValidationPaths {
+            scheduleRecheck(for: path)
+        }
         finalizeChanges()
         hasScanned = true
     }
@@ -435,6 +560,13 @@ final class WatchManager: ObservableObject {
         let newPaths = Set(discovered.map { $0.url.path })
         let appeared = newPaths.subtracting(knownPaths)
         knownPaths = newPaths
+
+        pendingValidationPaths.formIntersection(newPaths)
+        let staleRechecks = recheckTasks.keys.filter { !newPaths.contains($0) }
+        for path in staleRechecks {
+            recheckTasks[path]?.cancel()
+            recheckTasks.removeValue(forKey: path)
+        }
 
         // 新出现的项打上 NEW 标记；已消失的项清理标记
         if hasScanned {

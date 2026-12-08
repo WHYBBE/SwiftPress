@@ -514,74 +514,103 @@ struct ContentView: View {
     }
 
     private func watchedRow(_ item: DiscoveredApp) -> some View {
-        Button {
-            watchManager.select(item.id)
-            viewModel.setApp(item.url)
-            selectedTab = .create
-        } label: {
-            HStack(spacing: 10) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
-                    .resizable()
-                    .frame(width: 32, height: 32)
+        let isPending = watchManager.pendingValidationPaths.contains(item.id)
+        let isInvalid = !item.isApplication && !isPending
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(item.name)
-                            .font(.headline)
+        return HStack(spacing: 8) {
+            Button {
+                watchManager.select(item.id)
+                viewModel.setApp(item.url)
+                selectedTab = .create
+            } label: {
+                HStack(spacing: 10) {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                        .resizable()
+                        .frame(width: 32, height: 32)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(item.name)
+                                .font(.headline)
+                                .lineLimit(1)
+                            if !item.version.isEmpty {
+                                Text("v\(item.version)")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            if settings.architectureDetectionEnabled,
+                               let architecture = item.architecture {
+                                ArchitectureBadge(
+                                    architecture: architecture,
+                                    label: settings.architectureDisplayLabel(for: architecture)
+                                )
+                            }
+                            if watchManager.newIDs.contains(item.id) {
+                                Text(L10n.tr("watch.new"))
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(Color.accentColor))
+                            }
+                        }
+                        Text(item.url.path)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
                             .lineLimit(1)
-                        if !item.version.isEmpty {
-                            Text("v\(item.version)")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        if settings.architectureDetectionEnabled,
-                           let architecture = item.architecture {
-                            ArchitectureBadge(
-                                architecture: architecture,
-                                label: settings.architectureDisplayLabel(for: architecture)
-                            )
-                        }
-                        if watchManager.newIDs.contains(item.id) {
-                            Text(L10n.tr("watch.new"))
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(Capsule().fill(Color.accentColor))
-                        }
-                        if !item.isApplication {
-                            Text(L10n.tr("watch.notApp"))
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundColor(.orange)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(Capsule().fill(Color.orange.opacity(0.15)))
-                        }
+                            .truncationMode(.middle)
                     }
-                    Text(item.url.path)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
             }
-            .padding(8)
-            .contentShape(Rectangle())
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(watchManager.selectedID == item.id
-                          ? Color.accentColor.opacity(0.22)
-                          : Color(nsColor: .controlBackgroundColor))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
-            )
+            .buttonStyle(.plain)
+            .disabled(viewModel.isCreating || !item.isApplication || isPending)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if isPending {
+                HStack(spacing: 4) {
+                    ProgressView()
+                        .controlSize(.mini)
+                    Text(L10n.tr("watch.checking"))
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+            } else if isInvalid {
+                HStack(spacing: 4) {
+                    Text(L10n.tr("watch.notApp"))
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundColor(.orange)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.orange.opacity(0.15)))
+
+                    Button {
+                        watchManager.refreshItem(item.id)
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .foregroundColor(.orange)
+                            .frame(width: 18, height: 18)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(viewModel.isCreating)
+                    .help(L10n.tr("watch.rescanItem"))
+                    .accessibilityLabel(L10n.tr("watch.rescanItem"))
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(viewModel.isCreating || !item.isApplication)
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(watchManager.selectedID == item.id
+                      ? Color.accentColor.opacity(0.22)
+                      : Color(nsColor: .controlBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
+        )
     }
 }
 

@@ -201,6 +201,86 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(emptyName.contains("--"))
     }
 
+    @MainActor
+    func testWatchManagerRecoversInvalidBundleOnRescan() async throws {
+        _ = try makeApp(named: "Good.app", executable: thinMachO(cpuType: 0x0100_000C))
+
+        let broken = temporaryDirectory.appendingPathComponent("Broken.app")
+        try FileManager.default.createDirectory(
+            at: broken.appendingPathComponent("Contents"),
+            withIntermediateDirectories: true
+        )
+
+        WatchManager.shared.sync(with: [
+            WatchPath(path: temporaryDirectory.path, fileExtension: "app", depth: .top)
+        ])
+        try await Task.sleep(for: .milliseconds(1500))
+
+        guard let brokenItem = WatchManager.shared.discovered.first(where: { $0.name == "Broken" }) else {
+            XCTFail("Broken.app was not discovered")
+            return
+        }
+        let brokenID = brokenItem.id
+        XCTAssertTrue(WatchManager.shared.pendingValidationPaths.contains(brokenID))
+
+        let plist = [
+            "CFBundleExecutable": "Test",
+            "CFBundleShortVersionString": "1.0"
+        ]
+        let data = try PropertyListSerialization.data(
+            fromPropertyList: plist,
+            format: .xml,
+            options: 0
+        )
+        try data.write(to: broken.appendingPathComponent("Contents/Info.plist"))
+
+        WatchManager.shared.refreshItem(brokenID)
+
+        let refreshed = WatchManager.shared.discovered.first { $0.id == brokenID }
+        XCTAssertEqual(refreshed?.isApplication, true)
+        XCTAssertFalse(WatchManager.shared.pendingValidationPaths.contains(brokenID))
+    }
+
+    @MainActor
+    func testWatchManagerAutomaticallyRechecksLateBundle() async throws {
+        _ = try makeApp(named: "GoodAuto.app", executable: thinMachO(cpuType: 0x0100_000C))
+
+        let late = temporaryDirectory.appendingPathComponent("Late.app")
+        try FileManager.default.createDirectory(
+            at: late.appendingPathComponent("Contents"),
+            withIntermediateDirectories: true
+        )
+
+        WatchManager.shared.sync(with: [
+            WatchPath(path: temporaryDirectory.path, fileExtension: "app", depth: .top)
+        ])
+        try await Task.sleep(for: .milliseconds(1200))
+
+        guard let lateItem = WatchManager.shared.discovered.first(where: { $0.name == "Late" }) else {
+            XCTFail("Late.app was not discovered")
+            return
+        }
+        let lateID = lateItem.id
+        XCTAssertTrue(WatchManager.shared.pendingValidationPaths.contains(lateID))
+
+        let plist = [
+            "CFBundleExecutable": "Test",
+            "CFBundleShortVersionString": "1.0"
+        ]
+        let data = try PropertyListSerialization.data(
+            fromPropertyList: plist,
+            format: .xml,
+            options: 0
+        )
+        try data.write(to: late.appendingPathComponent("Contents/Info.plist"))
+
+        try await Task.sleep(for: .milliseconds(3000))
+
+        let refreshed = WatchManager.shared.discovered.first { $0.id == lateID }
+        XCTAssertEqual(refreshed?.isApplication, true)
+        XCTAssertFalse(WatchManager.shared.pendingValidationPaths.contains(lateID))
+    }
+
     func testLayoutPatchesWindowAndIcon() throws {
         try DMGLayout.writeDSStore(to: temporaryDirectory, windowSize: (640, 400), iconSize: 128)
         let data = try Data(contentsOf: temporaryDirectory.appendingPathComponent(".DS_Store"))

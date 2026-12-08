@@ -47,6 +47,7 @@ A simple macOS DMG installer maker built with SwiftUI.
 - Per-folder content filter (file extension, default `.app`)
 - Per-folder scan depth: top level / one level of subfolders / fully recursive
 - Real-time updates via FSEvents — new files appear immediately and deletions are reflected
+- Items that are still being copied are re-checked automatically, so they aren't marked invalid too early; confirmed invalid items offer a per-item rescan button
 - Newly found items are flagged with a `NEW` badge; click an item to select it for packaging
 - Large folders are scanned in the background with progressive results
 
