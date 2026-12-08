@@ -45,6 +45,40 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(name.hasSuffix(".dmg"))
     }
 
+    func testArchitectureDetection() throws {
+        let armApp = try makeApp(
+            named: "ARM.app",
+            executable: thinMachO(cpuType: 0x0100_000C)
+        )
+        XCTAssertEqual(ArchitectureDetector.detect(at: armApp), .appleSilicon)
+
+        let intelApp = try makeApp(
+            named: "Intel.app",
+            executable: thinMachO(cpuType: 0x0100_0007)
+        )
+        XCTAssertEqual(ArchitectureDetector.detect(at: intelApp), .intel)
+
+        let universalApp = try makeApp(
+            named: "Universal.app",
+            executable: fatMachO(cpuTypes: [0x0100_0007, 0x0100_000C])
+        )
+        XCTAssertEqual(ArchitectureDetector.detect(at: universalApp), .universal)
+    }
+
+    func testDefaultFilenameIncludesArchitectureLabel() throws {
+        let app = try makeApp(
+            named: "Decorated.app",
+            executable: thinMachO(cpuType: 0x0100_000C)
+        )
+        let name = AppInfo.defaultDMGFilename(for: app, architectureLabel: "aarch64")
+        XCTAssertTrue(name.hasPrefix("Decorated v2.3 aarch64 "))
+        XCTAssertTrue(name.hasSuffix(".dmg"))
+
+        let emptyName = AppInfo.defaultDMGFilename(for: app, architectureLabel: "")
+        XCTAssertTrue(emptyName.hasPrefix("Decorated v2.3 2"))
+        XCTAssertFalse(emptyName.contains("  "))
+    }
+
     func testLayoutPatchesWindowAndIcon() throws {
         try DMGLayout.writeDSStore(to: temporaryDirectory, windowSize: (640, 400), iconSize: 128)
         let data = try Data(contentsOf: temporaryDirectory.appendingPathComponent(".DS_Store"))
@@ -77,6 +111,63 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(watchPath.enabled)
         XCTAssertEqual(watchPath.fileExtension, "app")
         XCTAssertEqual(watchPath.depth, .recursive)
+    }
+
+    @discardableResult
+    private func makeApp(
+        named name: String,
+        executable: Data,
+        version: String = "2.3"
+    ) throws -> URL {
+        let app = temporaryDirectory.appendingPathComponent(name)
+        let macos = app.appendingPathComponent("Contents/MacOS")
+        try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
+
+        let plist: [String: Any] = [
+            "CFBundleExecutable": "Test",
+            "CFBundleShortVersionString": version
+        ]
+        let plistData = try PropertyListSerialization.data(
+            fromPropertyList: plist,
+            format: .xml,
+            options: 0
+        )
+        try plistData.write(to: app.appendingPathComponent("Contents/Info.plist"))
+
+        let executableURL = macos.appendingPathComponent("Test")
+        try executable.write(to: executableURL)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o755],
+            ofItemAtPath: executableURL.path
+        )
+        return app
+    }
+
+    /// 小端 thin Mach-O 头，仅包含检测所需的 magic + cputype。
+    private func thinMachO(cpuType: UInt32) -> Data {
+        var data = Data([0xCF, 0xFA, 0xED, 0xFE])
+        append(cpuType, to: &data, littleEndian: true)
+        append(0, to: &data, littleEndian: true)
+        return data
+    }
+
+    /// 大端 fat（universal）Mach-O 头，仅包含检测所需的 magic + cputype 列表。
+    private func fatMachO(cpuTypes: [UInt32]) -> Data {
+        var data = Data([0xCA, 0xFE, 0xBA, 0xBE])
+        append(UInt32(cpuTypes.count), to: &data, littleEndian: false)
+        for cpuType in cpuTypes {
+            append(cpuType, to: &data, littleEndian: false)
+            append(3, to: &data, littleEndian: false)
+            append(0, to: &data, littleEndian: false)
+            append(0, to: &data, littleEndian: false)
+            append(0, to: &data, littleEndian: false)
+        }
+        return data
+    }
+
+    private func append(_ value: UInt32, to data: inout Data, littleEndian: Bool) {
+        var value = littleEndian ? value.littleEndian : value.bigEndian
+        withUnsafeBytes(of: &value) { data.append(contentsOf: $0) }
     }
 
     private func count(of value: Double, in data: Data) -> Int {

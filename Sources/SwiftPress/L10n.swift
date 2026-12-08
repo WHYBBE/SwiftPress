@@ -60,7 +60,7 @@ enum L10n {
 
         选项:
           --app            待打包的 .app 路径（必填）
-          --output, -o     输出 DMG 路径（可选，默认与 app 同目录，按版本+日期命名）
+          --output, -o     输出 DMG 路径（可选，默认与 app 同目录，按版本+架构+日期命名）
           -h, --help       显示帮助
         """,
         "cli.error.missingApp": "缺少 --app 参数",
@@ -98,6 +98,24 @@ enum L10n {
         "settings.appearance.system": "跟随系统",
         "settings.appearance.light": "浅色",
         "settings.appearance.dark": "深色",
+        "settings.arch.section": "架构检测与文字修饰",
+        "settings.arch.detect": "检测应用架构",
+        "settings.arch.detect.hint": "读取主可执行文件，识别 Intel、Apple Silicon 或 Universal。",
+        "settings.arch.decorate": "在文件名中添加架构",
+        "settings.arch.decorate.hint": "文字修饰示例：MyApp v1.0 amd64 20261208.dmg。",
+        "settings.arch.intelLabel": "Intel 标签",
+        "settings.arch.armLabel": "Apple Silicon 标签",
+        "settings.arch.universalLabel": "Universal 标签",
+        "settings.arch.label.empty": "空（不添加）",
+        "settings.arch.intel": "Intel",
+        "settings.arch.appleSilicon": "Apple Silicon",
+        "settings.arch.universal": "Universal",
+        "settings.arch.example": "示例：MyApp v1.0 %@ 20261208.dmg",
+        "settings.arch.unknown": "未知架构",
+        "advanced.arch.title": "架构标签",
+        "advanced.arch.useInFilename": "包含在文件名",
+        "advanced.arch.noApp": "选择应用后检测",
+        "advanced.arch.decorationOff": "文字修饰已在设置中关闭。",
         "settings.dmgWindow.title": "DMG 窗口大小",
         "settings.dmgWindow.small": "小 480 × 320",
         "settings.dmgWindow.medium": "中 640 × 400",
@@ -164,7 +182,7 @@ enum L10n {
 
         Options:
           --app            Path to the .app to package (required)
-          --output, -o     Output DMG path (optional; defaults next to the app, named by version + date)
+          --output, -o     Output DMG path (optional; defaults next to the app, named by version + architecture + date)
           -h, --help       Show this help
         """,
         "cli.error.missingApp": "Missing --app argument",
@@ -202,6 +220,24 @@ enum L10n {
         "settings.appearance.system": "System",
         "settings.appearance.light": "Light",
         "settings.appearance.dark": "Dark",
+        "settings.arch.section": "Architecture & Filename",
+        "settings.arch.detect": "Detect app architecture",
+        "settings.arch.detect.hint": "Reads the main executable to identify Intel, Apple Silicon, or Universal.",
+        "settings.arch.decorate": "Add architecture to filename",
+        "settings.arch.decorate.hint": "Text decoration, e.g. MyApp v1.0 amd64 20261208.dmg.",
+        "settings.arch.intelLabel": "Intel label",
+        "settings.arch.armLabel": "Apple Silicon label",
+        "settings.arch.universalLabel": "Universal label",
+        "settings.arch.label.empty": "Empty (no text)",
+        "settings.arch.intel": "Intel",
+        "settings.arch.appleSilicon": "Apple Silicon",
+        "settings.arch.universal": "Universal",
+        "settings.arch.example": "Example: MyApp v1.0 %@ 20261208.dmg",
+        "settings.arch.unknown": "Unknown architecture",
+        "advanced.arch.title": "Architecture label",
+        "advanced.arch.useInFilename": "Include in filename",
+        "advanced.arch.noApp": "Select an app to detect",
+        "advanced.arch.decorationOff": "Text decoration is disabled in Settings.",
         "settings.dmgWindow.title": "DMG Window Size",
         "settings.dmgWindow.small": "Small 480 × 320",
         "settings.dmgWindow.medium": "Medium 640 × 400",

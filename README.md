@@ -25,7 +25,10 @@ A simple macOS DMG installer maker built with SwiftUI.
 - Drag & drop (or browse) a `.app` file to create a DMG installer
 - Automatically creates an `/Applications` symlink inside the DMG
 - Auto-reads the app version from `Info.plist` and includes it in the DMG filename
-- Adds the build date to the output filename (e.g. `MyApp v2.1.0 20260615.dmg`)
+- Detects the app architecture from its main executable (Intel / Apple Silicon / Universal)
+- Optional architecture text decoration in the filename, with configurable labels: Intel `x64` / `amd64` (default) / `intel`, Apple Silicon `aarch64` (default) / `arm64` / `applesilicon`, Universal `universal` (default) / `intel+applesilicon` / empty (no label)
+- Architecture detection and filename decoration are on by default; both can be disabled in Settings, and each DMG can opt out of the filename label
+- Adds the build date to the output filename (e.g. `MyApp v2.1.0 amd64 20260615.dmg`)
 - DMG volume name matches the filename
 - Configurable icon size when opening the DMG — presets (64 / 96 / 128 / 160), a custom size, or “No setting” to use the Finder default; remembered across launches
 - Configurable Finder window size — presets (480×320 / 640×400 / 800×500 / 1000×620), a custom size, or “No setting” to use the Finder default; remembered across launches
@@ -67,7 +70,7 @@ Options:
 - `--output, -o <path>` — output DMG path (optional)
 - `-h, --help` — show help
 
-The CLI applies the icon size and window size saved in the app's Advanced Settings.
+The CLI applies the icon size, window size, architecture detection, and filename decoration settings saved in the app.
 
 Without `--output`, the DMG is written next to the app. If that folder isn't writable, it falls back to Downloads, and an existing name gets a numeric suffix (` 2`, ` 3`, …).
 
@@ -83,6 +86,8 @@ The DMG layout is written directly into the image, without talking to Finder at 
 - Choosing **No setting** leaves that dimension to Finder: the `WindowBounds` key is renamed so Finder uses its default window size, and the icon size falls back to Finder's default (48).
 
 Because the `.DS_Store` is written before `hdiutil` runs, no image is mounted and no Finder window or automation permission is involved.
+
+Architecture detection reads the thin or universal Mach-O header of `Contents/MacOS/<CFBundleExecutable>` directly — no `lipo`, no launching the app. `x86_64` maps to Intel, `arm64` to Apple Silicon, and a binary containing both to Universal. The configured label is appended to the filename only when detection and text decoration are enabled.
 
 ## Requirements
 

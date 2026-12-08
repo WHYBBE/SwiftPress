@@ -24,6 +24,56 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle(isOn: $settings.architectureDetectionEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.tr("settings.arch.detect"))
+                        Text(L10n.tr("settings.arch.detect.hint"))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+
+                Toggle(isOn: $settings.textDecorationEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.tr("settings.arch.decorate"))
+                        Text(L10n.tr("settings.arch.decorate.hint"))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .disabled(!settings.architectureDetectionEnabled)
+
+                if settings.architectureDetectionEnabled && settings.textDecorationEnabled {
+                    Picker(L10n.tr("settings.arch.intelLabel"), selection: $settings.intelArchitectureLabel) {
+                        ForEach(IntelArchitectureLabel.allCases, id: \.self) { label in
+                            Text(label.rawValue).tag(label)
+                        }
+                    }
+
+                    Picker(L10n.tr("settings.arch.armLabel"), selection: $settings.armArchitectureLabel) {
+                        ForEach(ARMArchitectureLabel.allCases, id: \.self) { label in
+                            Text(label.rawValue).tag(label)
+                        }
+                    }
+
+                    Picker(
+                        L10n.tr("settings.arch.universalLabel"),
+                        selection: $settings.universalArchitectureLabel
+                    ) {
+                        ForEach(UniversalArchitectureLabel.allCases, id: \.self) { label in
+                            Text(label.title).tag(label)
+                        }
+                    }
+
+                    Text(L10n.tr("settings.arch.example", settings.intelArchitectureLabel.rawValue))
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            } header: {
+                Text(L10n.tr("settings.arch.section"))
+            }
+
+            Section {
                 if settings.watchPaths.isEmpty {
                     Text(L10n.tr("settings.watchPaths.empty"))
                         .font(.caption)
@@ -46,7 +96,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480, height: 420)
+        .frame(width: 520, height: 600)
         .background(WindowTitleSetter(title: L10n.tr("settings.windowTitle")))
         .preferredColorScheme(settings.resolvedColorScheme)
     }

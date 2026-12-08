@@ -145,6 +145,95 @@ enum DMGIconPreferences {
     }
 }
 
+/// 文件名中使用的 Intel 架构标签。
+enum IntelArchitectureLabel: String, CaseIterable, Codable {
+    case x64
+    case amd64
+    case intel
+}
+
+/// 文件名中使用的 Apple Silicon 架构标签。
+enum ARMArchitectureLabel: String, CaseIterable, Codable {
+    case aarch64
+    case arm64
+    case appleSilicon = "applesilicon"
+}
+
+/// 文件名中使用的 Universal 架构标签。
+enum UniversalArchitectureLabel: String, CaseIterable, Codable {
+    case universal
+    case intelAppleSilicon = "intel+applesilicon"
+    /// 不添加任何文字，仅保留前后的空格分隔。
+    case empty = ""
+
+    /// 设置界面显示名；空标签用占位文字表示。
+    var title: String {
+        self == .empty ? L10n.tr("settings.arch.label.empty") : rawValue
+    }
+}
+
+/// GUI 与 CLI 共用的架构检测与文件名文字修饰设置。
+enum ArchitecturePreferences {
+    static let detectionKey = "architecture_detection_enabled"
+    static let textDecorationKey = "text_decoration_enabled"
+    static let useInFilenameKey = "include_architecture_in_filename"
+    static let intelLabelKey = "architecture_label_intel"
+    static let armLabelKey = "architecture_label_arm"
+    static let universalLabelKey = "architecture_label_universal"
+
+    /// 默认开启架构检测。
+    static var isDetectionEnabled: Bool { bool(detectionKey, default: true) }
+    /// 默认开启文件名中的架构文字修饰。
+    static var isTextDecorationEnabled: Bool { bool(textDecorationKey, default: true) }
+    /// 即使总开关开启，也可以选择是否写入文件名。
+    static var isUsedInFilename: Bool { bool(useInFilenameKey, default: true) }
+
+    static var intelLabel: IntelArchitectureLabel {
+        IntelArchitectureLabel(
+            rawValue: Preferences.defaults.string(forKey: intelLabelKey) ?? ""
+        ) ?? .amd64
+    }
+
+    static var armLabel: ARMArchitectureLabel {
+        ARMArchitectureLabel(
+            rawValue: Preferences.defaults.string(forKey: armLabelKey) ?? ""
+        ) ?? .aarch64
+    }
+
+    static var universalLabel: UniversalArchitectureLabel {
+        // 注意：空字符串是合法选项，因此不能把「未设置」也当成空字符串。
+        guard let stored = Preferences.defaults.string(forKey: universalLabelKey) else {
+            return .universal
+        }
+        return UniversalArchitectureLabel(rawValue: stored) ?? .universal
+    }
+
+    static func label(for architecture: AppArchitecture) -> String {
+        switch architecture {
+        case .intel: return intelLabel.rawValue
+        case .appleSilicon: return armLabel.rawValue
+        case .universal: return universalLabel.rawValue
+        }
+    }
+
+    /// 当前设置下，为某个 app 生成文件名时使用的架构标签；不应添加时返回 nil。
+    static func filenameLabel(for appURL: URL) -> String? {
+        guard isDetectionEnabled, isTextDecorationEnabled, isUsedInFilename,
+              let architecture = ArchitectureDetector.detect(at: appURL) else {
+            return nil
+        }
+        let value = label(for: architecture)
+        return value.isEmpty ? nil : value
+    }
+
+    private static func bool(_ key: String, default defaultValue: Bool) -> Bool {
+        guard let value = Preferences.defaults.object(forKey: key) as? Bool else {
+            return defaultValue
+        }
+        return value
+    }
+}
+
 /// 一条监听路径配置：目录、是否启用、监听的文件扩展名（默认 app）、扫描深度。
 struct WatchPath: Identifiable, Codable, Equatable {
     /// 扫描深度：不扫描子目录 / 只扫描一层子目录 / 递归所有子目录。
@@ -251,6 +340,82 @@ class AppSettings: ObservableObject {
         didSet { Preferences.defaults.set(dmgIconSize, forKey: DMGIconPreferences.sizeKey) }
     }
 
+    @Published var architectureDetectionEnabled: Bool {
+        didSet {
+            Preferences.defaults.set(architectureDetectionEnabled, forKey: ArchitecturePreferences.detectionKey)
+        }
+    }
+
+    @Published var textDecorationEnabled: Bool {
+        didSet {
+            Preferences.defaults.set(textDecorationEnabled, forKey: ArchitecturePreferences.textDecorationKey)
+        }
+    }
+
+    /// 是否把架构标签写进文件名（架构检测与文字修饰总开关开启时才生效）。
+    @Published var includeArchitectureInFilename: Bool {
+        didSet {
+            Preferences.defaults.set(includeArchitectureInFilename, forKey: ArchitecturePreferences.useInFilenameKey)
+        }
+    }
+
+    @Published var intelArchitectureLabel: IntelArchitectureLabel {
+        didSet {
+            Preferences.defaults.set(intelArchitectureLabel.rawValue, forKey: ArchitecturePreferences.intelLabelKey)
+        }
+    }
+
+    @Published var armArchitectureLabel: ARMArchitectureLabel {
+        didSet {
+            Preferences.defaults.set(armArchitectureLabel.rawValue, forKey: ArchitecturePreferences.armLabelKey)
+        }
+    }
+
+    @Published var universalArchitectureLabel: UniversalArchitectureLabel {
+        didSet {
+            Preferences.defaults.set(
+                universalArchitectureLabel.rawValue,
+                forKey: ArchitecturePreferences.universalLabelKey
+            )
+        }
+    }
+
+    /// 架构标签是否最终会写入文件名。
+    var isArchitectureDecorationActive: Bool {
+        architectureDetectionEnabled && textDecorationEnabled && includeArchitectureInFilename
+    }
+
+    func architectureLabel(for architecture: AppArchitecture) -> String {
+        switch architecture {
+        case .intel: return intelArchitectureLabel.rawValue
+        case .appleSilicon: return armArchitectureLabel.rawValue
+        case .universal: return universalArchitectureLabel.rawValue
+        }
+    }
+
+    /// 界面徽标用：空标签时仍然显示架构名称。
+    func architectureDisplayLabel(for architecture: AppArchitecture) -> String {
+        let label = architectureLabel(for: architecture)
+        guard label.isEmpty else { return label }
+        switch architecture {
+        case .intel: return L10n.tr("settings.arch.intel")
+        case .appleSilicon: return L10n.tr("settings.arch.appleSilicon")
+        case .universal: return L10n.tr("settings.arch.universal")
+        }
+    }
+
+    /// 用于观察所有会影响文件名架构标签的设置。
+    var filenameDecorationSignature: String {
+        [
+            String(describing: architectureDetectionEnabled),
+            String(describing: textDecorationEnabled),
+            String(describing: includeArchitectureInFilename),
+            intelArchitectureLabel.rawValue,
+            armArchitectureLabel.rawValue,
+            universalArchitectureLabel.rawValue
+        ].joined(separator: "|")
+    }
+
     var resolvedColorScheme: ColorScheme? {
         switch appearance {
         case .system: return nil
@@ -284,6 +449,12 @@ class AppSettings: ObservableObject {
             storedIconSize == 0 ? DMGIconPreferences.defaultSize : storedIconSize,
             to: DMGIconPreferences.sizeRange
         )
+        self.architectureDetectionEnabled = ArchitecturePreferences.isDetectionEnabled
+        self.textDecorationEnabled = ArchitecturePreferences.isTextDecorationEnabled
+        self.includeArchitectureInFilename = ArchitecturePreferences.isUsedInFilename
+        self.intelArchitectureLabel = ArchitecturePreferences.intelLabel
+        self.armArchitectureLabel = ArchitecturePreferences.armLabel
+        self.universalArchitectureLabel = ArchitecturePreferences.universalLabel
     }
 
     private static func loadWatchPaths() -> [WatchPath] {

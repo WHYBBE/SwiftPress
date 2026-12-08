@@ -17,6 +17,7 @@
 		B13 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16 /* SettingsView.swift */; };
 		B14 /* WatchManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17 /* WatchManager.swift */; };
 		B15 /* dmg-layout.dsstore in Resources */ = {isa = PBXBuildFile; fileRef = B16 /* dmg-layout.dsstore */; };
+		B17 /* ArchitectureDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = F18 /* ArchitectureDetector.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +34,7 @@
 		F15 /* L10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = L10n.swift; path = Sources/SwiftPress/L10n.swift; sourceTree = "<group>"; };
 		F16 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = Sources/SwiftPress/SettingsView.swift; sourceTree = "<group>"; };
 		F17 /* WatchManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WatchManager.swift; path = Sources/SwiftPress/WatchManager.swift; sourceTree = "<group>"; };
+		F18 /* ArchitectureDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArchitectureDetector.swift; path = Sources/SwiftPress/ArchitectureDetector.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -58,6 +60,7 @@
 				F15 /* L10n.swift */,
 				F16 /* SettingsView.swift */,
 				F17 /* WatchManager.swift */,
+				F18 /* ArchitectureDetector.swift */,
 			);
 			name = Sources;
 			sourceTree = "<group>";
@@ -147,6 +150,7 @@
 				B12 /* L10n.swift in Sources */,
 				B13 /* SettingsView.swift in Sources */,
 				B14 /* WatchManager.swift in Sources */,
+				B17 /* ArchitectureDetector.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

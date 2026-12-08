@@ -48,6 +48,9 @@ struct ContentView: View {
         .onChange(of: settings.watchPaths) { _, newValue in
             watchManager.sync(with: newValue)
         }
+        .onChange(of: settings.filenameDecorationSignature) { _, _ in
+            viewModel.refreshDefaultOutput()
+        }
         .alert(L10n.tr("alert.success"), isPresented: $viewModel.showSuccess) {
             Button(L10n.tr("alert.showInFinder")) {
                 if let url = viewModel.lastOutputURL {
@@ -89,8 +92,17 @@ struct ContentView: View {
                                 .resizable()
                                 .frame(width: 48, height: 48)
                             VStack(alignment: .leading) {
-                                Text(appURL.deletingPathExtension().lastPathComponent)
-                                    .font(.headline)
+                                HStack(spacing: 6) {
+                                    Text(appURL.deletingPathExtension().lastPathComponent)
+                                        .font(.headline)
+                                    if settings.architectureDetectionEnabled,
+                                       let architecture = viewModel.architecture {
+                                        ArchitectureBadge(
+                                            architecture: architecture,
+                                            label: settings.architectureDisplayLabel(for: architecture)
+                                        )
+                                    }
+                                }
                                 Text(appURL.path)
                                     .font(.caption)
                                     .foregroundColor(.secondary)
@@ -301,6 +313,43 @@ struct ContentView: View {
                     .font(.callout)
                 }
 
+                if settings.architectureDetectionEnabled {
+                    Divider()
+
+                    HStack(spacing: 8) {
+                        Text(L10n.tr("advanced.arch.title"))
+                        if let architecture = viewModel.architecture {
+                            ArchitectureBadge(
+                                architecture: architecture,
+                                label: settings.architectureDisplayLabel(for: architecture),
+                                compact: false
+                            )
+                        } else if viewModel.appURL == nil {
+                            Text(L10n.tr("advanced.arch.noApp"))
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        } else {
+                            Text(L10n.tr("settings.arch.unknown"))
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Toggle(
+                            L10n.tr("advanced.arch.useInFilename"),
+                            isOn: $settings.includeArchitectureInFilename
+                        )
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .disabled(!settings.textDecorationEnabled)
+                    }
+
+                    if !settings.textDecorationEnabled {
+                        Text(L10n.tr("advanced.arch.decorationOff"))
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                }
+
             }
             .padding(.top, 10)
         } label: {
@@ -427,6 +476,13 @@ struct ContentView: View {
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
+                        if settings.architectureDetectionEnabled,
+                           let architecture = item.architecture {
+                            ArchitectureBadge(
+                                architecture: architecture,
+                                label: settings.architectureDisplayLabel(for: architecture)
+                            )
+                        }
                         if watchManager.newIDs.contains(item.id) {
                             Text(L10n.tr("watch.new"))
                                 .font(.system(size: 9, weight: .bold))
@@ -468,6 +524,31 @@ struct ContentView: View {
         }
         .buttonStyle(.plain)
         .disabled(viewModel.isCreating || !item.isApplication)
+    }
+}
+
+/// 架构标签（Intel / Apple Silicon / Universal）。
+private struct ArchitectureBadge: View {
+    let architecture: AppArchitecture
+    let label: String
+    var compact: Bool = true
+
+    var body: some View {
+        Text(label)
+            .font(.system(size: compact ? 9 : 10, weight: .semibold, design: .monospaced))
+            .foregroundColor(tint)
+            .padding(.horizontal, compact ? 5 : 6)
+            .padding(.vertical, compact ? 1 : 2)
+            .background(Capsule().fill(tint.opacity(0.15)))
+            .help(label)
+    }
+
+    private var tint: Color {
+        switch architecture {
+        case .intel: return .blue
+        case .appleSilicon: return .green
+        case .universal: return .purple
+        }
     }
 }
 

@@ -58,8 +58,10 @@ enum AppInfo {
         return "development"
     }
 
-    /// 默认 DMG 文件名：`名称 v版本 日期.dmg`。
-    static func defaultDMGFilename(for appURL: URL) -> String {
+    /// 默认 DMG 文件名：`名称 v版本 架构 日期.dmg`。
+    ///
+    /// `architectureLabel` 为 nil 时不添加架构文字修饰。
+    static func defaultDMGFilename(for appURL: URL, architectureLabel: String? = nil) -> String {
         let appName = appURL.deletingPathExtension().lastPathComponent
         let version = version(at: appURL)
         let dateFormatter = DateFormatter()
@@ -68,11 +70,17 @@ enum AppInfo {
         dateFormatter.dateFormat = "yyyyMMdd"
         let dateStr = dateFormatter.string(from: Date())
         let versionPart = version == "development" ? "development" : "v\(version)"
-        return "\(appName) \(versionPart) \(dateStr).dmg"
+        let architecturePart: String
+        if let architectureLabel, !architectureLabel.isEmpty {
+            architecturePart = " \(architectureLabel)"
+        } else {
+            architecturePart = ""
+        }
+        return "\(appName) \(versionPart)\(architecturePart) \(dateStr).dmg"
     }
 
     /// 默认输出路径：优先 app 同目录；不可写时回退到下载目录，并避免覆盖同名文件。
-    static func defaultOutputURL(for appURL: URL) -> URL {
+    static func defaultOutputURL(for appURL: URL, architectureLabel: String? = nil) -> URL {
         let appDirectory = appURL.deletingLastPathComponent()
         let directory: URL
         if FileManager.default.isWritableFile(atPath: appDirectory.path) {
@@ -81,7 +89,10 @@ enum AppInfo {
             directory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
                 ?? appDirectory
         }
-        return uniqueOutputURL(in: directory, filename: defaultDMGFilename(for: appURL))
+        return uniqueOutputURL(
+            in: directory,
+            filename: defaultDMGFilename(for: appURL, architectureLabel: architectureLabel)
+        )
     }
 
     /// 在目录中找一个不冲突的文件名，例如 `Foo.dmg`、`Foo 2.dmg`。
@@ -110,27 +121,47 @@ class DMGViewModel: ObservableObject {
     @Published var warningMessage: String?
     /// 最近一次成功生成的 DMG 路径（创建过程中 outputURL 可能被修改）。
     @Published private(set) var lastOutputURL: URL?
+    /// 已选应用的主可执行文件架构。
+    @Published private(set) var architecture: AppArchitecture?
 
     private var creationTask: Task<Void, Never>?
     private var outputWasChosen = false
 
+    /// 当前设置下写入文件名的架构标签。
+    private var architectureFilenameLabel: String? {
+        guard let architecture,
+              AppSettings.shared.isArchitectureDecorationActive else {
+            return nil
+        }
+        let label = AppSettings.shared.architectureLabel(for: architecture)
+        return label.isEmpty ? nil : label
+    }
+
     var defaultOutputName: String {
         guard let appURL else { return "" }
-        return AppInfo.defaultDMGFilename(for: appURL)
+        return AppInfo.defaultDMGFilename(for: appURL, architectureLabel: architectureFilenameLabel)
     }
 
     func setApp(_ url: URL) {
         guard !isCreating, AppBundle.isValid(at: url) else { return }
         appURL = url
+        architecture = ArchitectureDetector.detect(at: url)
         outputWasChosen = false
-        outputURL = AppInfo.defaultOutputURL(for: url)
+        outputURL = AppInfo.defaultOutputURL(for: url, architectureLabel: architectureFilenameLabel)
     }
 
     func clearApp() {
         guard !isCreating else { return }
         appURL = nil
+        architecture = nil
         outputURL = nil
         outputWasChosen = false
+    }
+
+    /// 架构/文字修饰设置变化后，刷新尚未手动指定的默认输出名。
+    func refreshDefaultOutput() {
+        guard !isCreating, !outputWasChosen, let appURL else { return }
+        outputURL = AppInfo.defaultOutputURL(for: appURL, architectureLabel: architectureFilenameLabel)
     }
 
     func chooseApp() {
@@ -166,11 +197,11 @@ class DMGViewModel: ObservableObject {
     func createDMG() {
         guard let appURL, var outputURL, !isCreating else { return }
 
-        // 使用默认输出名时，如果同名文件已存在，自动换一个不冲突的名字。
-        if !outputWasChosen, FileManager.default.fileExists(atPath: outputURL.path) {
-            outputURL = AppInfo.uniqueOutputURL(
-                in: outputURL.deletingLastPathComponent(),
-                filename: outputURL.lastPathComponent
+        // 使用默认输出名时，按最新设置和日期重新计算，并避免同名文件。
+        if !outputWasChosen {
+            outputURL = AppInfo.defaultOutputURL(
+                for: appURL,
+                architectureLabel: architectureFilenameLabel
             )
             self.outputURL = outputURL
         }
@@ -541,7 +572,10 @@ enum CommandLineSupport {
             fail(L10n.tr("cli.error.notApp", appURL.path))
         }
 
-        let outputURL = outputPath.map(fileURL) ?? AppInfo.defaultOutputURL(for: appURL)
+        let outputURL = outputPath.map(fileURL) ?? AppInfo.defaultOutputURL(
+            for: appURL,
+            architectureLabel: ArchitecturePreferences.filenameLabel(for: appURL)
+        )
 
         do {
             let warning = try create(app: appURL, output: outputURL)
