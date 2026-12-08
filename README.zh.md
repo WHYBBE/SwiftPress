@@ -21,6 +21,7 @@
 
 ### 制作 DMG
 - 拖入（或浏览选择）`.app` 文件即可制作 DMG 安装包
+- 已有选中应用时，拖入新的 `.app` 即可替换；拖放区域保持较大，并在悬停时高亮
 - 自动在 DMG 中创建 `/Applications` 替身
 - 自动读取 `Info.plist` 中的应用版本号，包含在 DMG 文件名中
 - 自动检测应用主可执行文件的架构（Intel / Apple Silicon / Universal）

@@ -11,6 +11,8 @@ struct ContentView: View {
     }
 
     @State private var selectedTab: Tab = .create
+    /// 拖拽文件悬停时高亮拖放区域。
+    @State private var isDropTargeted = false
     /// 高级设置的展开状态，默认折叠并持久化。
     @AppStorage("advanced_settings_expanded", store: Preferences.defaults) private var advancedExpanded = false
 
@@ -87,55 +89,66 @@ struct ContentView: View {
 
                 VStack(spacing: 12) {
                     if let appURL = viewModel.appURL {
-                        HStack {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: appURL.path))
-                                .resizable()
-                                .frame(width: 48, height: 48)
-                                .id(viewModel.appRefreshCount)
-                            VStack(alignment: .leading) {
-                                HStack(spacing: 6) {
-                                    Text(appURL.deletingPathExtension().lastPathComponent)
-                                        .font(.headline)
-                                    if settings.architectureDetectionEnabled,
-                                       let architecture = viewModel.architecture {
-                                        ArchitectureBadge(
-                                            architecture: architecture,
-                                            label: settings.architectureDisplayLabel(for: architecture)
-                                        )
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(spacing: 12) {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: appURL.path))
+                                    .resizable()
+                                    .frame(width: 56, height: 56)
+                                    .id(viewModel.appRefreshCount)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 6) {
+                                        Text(appURL.deletingPathExtension().lastPathComponent)
+                                            .font(.headline)
+                                        if settings.architectureDetectionEnabled,
+                                           let architecture = viewModel.architecture {
+                                            ArchitectureBadge(
+                                                architecture: architecture,
+                                                label: settings.architectureDisplayLabel(for: architecture)
+                                            )
+                                        }
                                     }
+                                    Text(appURL.path)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
                                 }
-                                Text(appURL.path)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                            }
-                            Spacer()
-                            Button {
-                                viewModel.refreshSelectedApp()
-                            } label: {
-                                Image(systemName: "arrow.clockwise")
-                                    .foregroundColor(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(viewModel.isCreating)
-                            .help(L10n.tr("drop.refresh"))
-                            .accessibilityLabel(L10n.tr("drop.refresh"))
+                                Spacer()
+                                Button {
+                                    viewModel.refreshSelectedApp()
+                                } label: {
+                                    Image(systemName: "arrow.clockwise")
+                                        .foregroundColor(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(viewModel.isCreating)
+                                .help(L10n.tr("drop.refresh"))
+                                .accessibilityLabel(L10n.tr("drop.refresh"))
 
-                            Button {
-                                viewModel.clearApp()
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(.secondary)
+                                Button {
+                                    viewModel.clearApp()
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundColor(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(viewModel.isCreating)
+                                .help(L10n.tr("drop.clear"))
+                                .accessibilityLabel(L10n.tr("drop.clear"))
                             }
-                            .buttonStyle(.plain)
-                            .disabled(viewModel.isCreating)
-                            .help(L10n.tr("drop.clear"))
-                            .accessibilityLabel(L10n.tr("drop.clear"))
                         }
-                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 32)
                         .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .strokeBorder(
+                                    isDropTargeted ? Color.accentColor : Color(nsColor: .separatorColor),
+                                    lineWidth: isDropTargeted ? 2 : 1
+                                )
+                        )
+                        .animation(.easeInOut(duration: 0.15), value: isDropTargeted)
                     } else {
                         VStack(spacing: 8) {
                             Image(systemName: "arrow.down.doc.fill")
@@ -154,12 +167,15 @@ struct ContentView: View {
                         .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)))
                         .overlay(
                             RoundedRectangle(cornerRadius: 8)
-                                .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8]))
-                                .foregroundColor(.secondary)
+                                .strokeBorder(
+                                    isDropTargeted ? Color.accentColor : Color(nsColor: .separatorColor),
+                                    style: StrokeStyle(lineWidth: isDropTargeted ? 2.5 : 1.5, dash: [8])
+                                )
                         )
+                        .animation(.easeInOut(duration: 0.15), value: isDropTargeted)
                     }
                 }
-                .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
                     guard !viewModel.isCreating, let provider = providers.first else { return false }
                     provider.loadItem(forTypeIdentifier: "public.file-url", options: nil) { data, _ in
                         guard let data = data as? Data,

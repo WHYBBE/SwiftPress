@@ -23,6 +23,7 @@ A simple macOS DMG installer maker built with SwiftUI.
 
 ### DMG creation
 - Drag & drop (or browse) a `.app` file to create a DMG installer
+- Drop another `.app` onto the selected card to replace it; the drop area stays large and highlights while dragging
 - Automatically creates an `/Applications` symlink inside the DMG
 - Auto-reads the app version from `Info.plist` and includes it in the DMG filename
 - Detects the app architecture from its main executable (Intel / Apple Silicon / Universal)
