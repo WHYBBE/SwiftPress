@@ -234,6 +234,33 @@ enum ArchitecturePreferences {
     }
 }
 
+/// DMG 文件名各部分之间的分隔符。
+enum FilenameSeparator: String, CaseIterable, Codable {
+    case hyphen = "-"
+    case space = " "
+    case underscore = "_"
+
+    var title: String {
+        switch self {
+        case .hyphen: return L10n.tr("settings.filename.separator.hyphen")
+        case .space: return L10n.tr("settings.filename.separator.space")
+        case .underscore: return L10n.tr("settings.filename.separator.underscore")
+        }
+    }
+}
+
+/// GUI 与 CLI 共用的文件名分隔符设置。
+enum FilenamePreferences {
+    static let separatorKey = "filename_separator"
+
+    static var separator: FilenameSeparator {
+        guard let stored = Preferences.defaults.string(forKey: separatorKey) else {
+            return .hyphen
+        }
+        return FilenameSeparator(rawValue: stored) ?? .hyphen
+    }
+}
+
 /// 一条监听路径配置：目录、是否启用、监听的文件扩展名（默认 app）、扫描深度。
 struct WatchPath: Identifiable, Codable, Equatable {
     /// 扫描深度：不扫描子目录 / 只扫描一层子目录 / 递归所有子目录。
@@ -380,6 +407,13 @@ class AppSettings: ObservableObject {
         }
     }
 
+    /// DMG 文件名各部分之间的分隔符，默认连字符。
+    @Published var filenameSeparator: FilenameSeparator {
+        didSet {
+            Preferences.defaults.set(filenameSeparator.rawValue, forKey: FilenamePreferences.separatorKey)
+        }
+    }
+
     /// 架构标签是否最终会写入文件名。
     var isArchitectureDecorationActive: Bool {
         architectureDetectionEnabled && textDecorationEnabled && includeArchitectureInFilename
@@ -412,7 +446,8 @@ class AppSettings: ObservableObject {
             String(describing: includeArchitectureInFilename),
             intelArchitectureLabel.rawValue,
             armArchitectureLabel.rawValue,
-            universalArchitectureLabel.rawValue
+            universalArchitectureLabel.rawValue,
+            filenameSeparator.rawValue
         ].joined(separator: "|")
     }
 
@@ -455,6 +490,7 @@ class AppSettings: ObservableObject {
         self.intelArchitectureLabel = ArchitecturePreferences.intelLabel
         self.armArchitectureLabel = ArchitecturePreferences.armLabel
         self.universalArchitectureLabel = ArchitecturePreferences.universalLabel
+        self.filenameSeparator = FilenamePreferences.separator
     }
 
     private static func loadWatchPaths() -> [WatchPath] {

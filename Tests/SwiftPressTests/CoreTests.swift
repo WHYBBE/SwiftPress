@@ -41,8 +41,55 @@ final class CoreTests: XCTestCase {
         try data.write(to: app.appendingPathComponent("Contents/Info.plist"))
 
         let name = AppInfo.defaultDMGFilename(for: app)
-        XCTAssertTrue(name.hasPrefix("Test v2.3 "))
+        XCTAssertTrue(name.hasPrefix("Test-v2.3-"))
         XCTAssertTrue(name.hasSuffix(".dmg"))
+    }
+
+    func testFilenameSeparator() throws {
+        let app = try makeApp(
+            named: "Separator.app",
+            executable: thinMachO(cpuType: 0x0100_000C)
+        )
+
+        let space = AppInfo.defaultDMGFilename(
+            for: app,
+            architectureLabel: "aarch64",
+            separator: .space
+        )
+        XCTAssertTrue(space.hasPrefix("Separator v2.3 aarch64 "))
+
+        let underscore = AppInfo.defaultDMGFilename(
+            for: app,
+            architectureLabel: "aarch64",
+            separator: .underscore
+        )
+        XCTAssertTrue(underscore.hasPrefix("Separator_v2.3_aarch64_"))
+
+        let hyphen = AppInfo.defaultDMGFilename(
+            for: app,
+            architectureLabel: "aarch64",
+            separator: .hyphen
+        )
+        XCTAssertTrue(hyphen.hasPrefix("Separator-v2.3-aarch64-"))
+    }
+
+    func testUniqueOutputNameUsesSeparator() throws {
+        let existing = temporaryDirectory.appendingPathComponent("Separator-1.dmg")
+        try Data().write(to: existing)
+
+        let hyphen = AppInfo.uniqueOutputURL(
+            in: temporaryDirectory,
+            filename: "Separator-1.dmg",
+            separator: .hyphen
+        )
+        XCTAssertEqual(hyphen.lastPathComponent, "Separator-1-2.dmg")
+
+        let underscore = AppInfo.uniqueOutputURL(
+            in: temporaryDirectory,
+            filename: "Separator-1.dmg",
+            separator: .underscore
+        )
+        XCTAssertEqual(underscore.lastPathComponent, "Separator-1_2.dmg")
     }
 
     func testArchitectureDetection() throws {
@@ -71,12 +118,12 @@ final class CoreTests: XCTestCase {
             executable: thinMachO(cpuType: 0x0100_000C)
         )
         let name = AppInfo.defaultDMGFilename(for: app, architectureLabel: "aarch64")
-        XCTAssertTrue(name.hasPrefix("Decorated v2.3 aarch64 "))
+        XCTAssertTrue(name.hasPrefix("Decorated-v2.3-aarch64-"))
         XCTAssertTrue(name.hasSuffix(".dmg"))
 
         let emptyName = AppInfo.defaultDMGFilename(for: app, architectureLabel: "")
-        XCTAssertTrue(emptyName.hasPrefix("Decorated v2.3 2"))
-        XCTAssertFalse(emptyName.contains("  "))
+        XCTAssertTrue(emptyName.hasPrefix("Decorated-v2.3-2"))
+        XCTAssertFalse(emptyName.contains("--"))
     }
 
     func testLayoutPatchesWindowAndIcon() throws {

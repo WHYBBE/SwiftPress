@@ -58,10 +58,14 @@ enum AppInfo {
         return "development"
     }
 
-    /// 默认 DMG 文件名：`名称 v版本 架构 日期.dmg`。
+    /// 默认 DMG 文件名：`名称 v版本 架构 日期.dmg`，各部分使用指定分隔符。
     ///
-    /// `architectureLabel` 为 nil 时不添加架构文字修饰。
-    static func defaultDMGFilename(for appURL: URL, architectureLabel: String? = nil) -> String {
+    /// `architectureLabel` 为 nil 或空时不添加架构文字修饰。
+    static func defaultDMGFilename(
+        for appURL: URL,
+        architectureLabel: String? = nil,
+        separator: FilenameSeparator = .hyphen
+    ) -> String {
         let appName = appURL.deletingPathExtension().lastPathComponent
         let version = version(at: appURL)
         let dateFormatter = DateFormatter()
@@ -70,17 +74,21 @@ enum AppInfo {
         dateFormatter.dateFormat = "yyyyMMdd"
         let dateStr = dateFormatter.string(from: Date())
         let versionPart = version == "development" ? "development" : "v\(version)"
-        let architecturePart: String
+
+        var parts = [appName, versionPart]
         if let architectureLabel, !architectureLabel.isEmpty {
-            architecturePart = " \(architectureLabel)"
-        } else {
-            architecturePart = ""
+            parts.append(architectureLabel)
         }
-        return "\(appName) \(versionPart)\(architecturePart) \(dateStr).dmg"
+        parts.append(dateStr)
+        return parts.joined(separator: separator.rawValue) + ".dmg"
     }
 
     /// 默认输出路径：优先 app 同目录；不可写时回退到下载目录，并避免覆盖同名文件。
-    static func defaultOutputURL(for appURL: URL, architectureLabel: String? = nil) -> URL {
+    static func defaultOutputURL(
+        for appURL: URL,
+        architectureLabel: String? = nil,
+        separator: FilenameSeparator = .hyphen
+    ) -> URL {
         let appDirectory = appURL.deletingLastPathComponent()
         let directory: URL
         if FileManager.default.isWritableFile(atPath: appDirectory.path) {
@@ -91,18 +99,29 @@ enum AppInfo {
         }
         return uniqueOutputURL(
             in: directory,
-            filename: defaultDMGFilename(for: appURL, architectureLabel: architectureLabel)
+            filename: defaultDMGFilename(
+                for: appURL,
+                architectureLabel: architectureLabel,
+                separator: separator
+            ),
+            separator: separator
         )
     }
 
-    /// 在目录中找一个不冲突的文件名，例如 `Foo.dmg`、`Foo 2.dmg`。
-    static func uniqueOutputURL(in directory: URL, filename: String) -> URL {
+    /// 在目录中找一个不冲突的文件名，例如 `Foo.dmg`、`Foo-2.dmg`。
+    static func uniqueOutputURL(
+        in directory: URL,
+        filename: String,
+        separator: FilenameSeparator = .hyphen
+    ) -> URL {
         let base = (filename as NSString).deletingPathExtension
         let pathExtension = (filename as NSString).pathExtension
         var candidate = directory.appendingPathComponent(filename)
         var index = 2
         while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = directory.appendingPathComponent("\(base) \(index).\(pathExtension)")
+            candidate = directory.appendingPathComponent(
+                "\(base)\(separator.rawValue)\(index).\(pathExtension)"
+            )
             index += 1
         }
         return candidate
@@ -139,9 +158,25 @@ class DMGViewModel: ObservableObject {
         return label.isEmpty ? nil : label
     }
 
+    private var filenameSeparator: FilenameSeparator {
+        AppSettings.shared.filenameSeparator
+    }
+
+    private func makeDefaultOutputURL(for appURL: URL) -> URL {
+        AppInfo.defaultOutputURL(
+            for: appURL,
+            architectureLabel: architectureFilenameLabel,
+            separator: filenameSeparator
+        )
+    }
+
     var defaultOutputName: String {
         guard let appURL else { return "" }
-        return AppInfo.defaultDMGFilename(for: appURL, architectureLabel: architectureFilenameLabel)
+        return AppInfo.defaultDMGFilename(
+            for: appURL,
+            architectureLabel: architectureFilenameLabel,
+            separator: filenameSeparator
+        )
     }
 
     func setApp(_ url: URL) {
@@ -150,7 +185,7 @@ class DMGViewModel: ObservableObject {
         architecture = ArchitectureDetector.detect(at: url)
         appRefreshCount += 1
         outputWasChosen = false
-        outputURL = AppInfo.defaultOutputURL(for: url, architectureLabel: architectureFilenameLabel)
+        outputURL = makeDefaultOutputURL(for: url)
     }
 
     func clearApp() {
@@ -164,7 +199,7 @@ class DMGViewModel: ObservableObject {
     /// 架构/文字修饰设置变化后，刷新尚未手动指定的默认输出名。
     func refreshDefaultOutput() {
         guard !isCreating, !outputWasChosen, let appURL else { return }
-        outputURL = AppInfo.defaultOutputURL(for: appURL, architectureLabel: architectureFilenameLabel)
+        outputURL = makeDefaultOutputURL(for: appURL)
     }
 
     /// 重新读取已选应用的版本/架构，并刷新输出路径（同目录、版本或架构变化后使用）。
@@ -186,16 +221,10 @@ class DMGViewModel: ObservableObject {
                 outputURL = currentOutput.standardizedFileURL
             } else {
                 outputWasChosen = false
-                outputURL = AppInfo.defaultOutputURL(
-                    for: appURL,
-                    architectureLabel: architectureFilenameLabel
-                )
+                outputURL = makeDefaultOutputURL(for: appURL)
             }
         } else {
-            outputURL = AppInfo.defaultOutputURL(
-                for: appURL,
-                architectureLabel: architectureFilenameLabel
-            )
+            outputURL = makeDefaultOutputURL(for: appURL)
         }
     }
 
@@ -234,10 +263,7 @@ class DMGViewModel: ObservableObject {
 
         // 使用默认输出名时，按最新设置和日期重新计算，并避免同名文件。
         if !outputWasChosen {
-            outputURL = AppInfo.defaultOutputURL(
-                for: appURL,
-                architectureLabel: architectureFilenameLabel
-            )
+            outputURL = makeDefaultOutputURL(for: appURL)
             self.outputURL = outputURL
         }
 
@@ -609,7 +635,8 @@ enum CommandLineSupport {
 
         let outputURL = outputPath.map(fileURL) ?? AppInfo.defaultOutputURL(
             for: appURL,
-            architectureLabel: ArchitecturePreferences.filenameLabel(for: appURL)
+            architectureLabel: ArchitecturePreferences.filenameLabel(for: appURL),
+            separator: FilenamePreferences.separator
         )
 
         do {

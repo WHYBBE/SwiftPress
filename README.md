@@ -30,7 +30,8 @@ A simple macOS DMG installer maker built with SwiftUI.
 - Refresh the selected app to reload its version/architecture and refresh the output path
 - Optional architecture text decoration in the filename, with configurable labels: Intel `x64` / `amd64` (default) / `intel`, Apple Silicon `aarch64` (default) / `arm64` / `applesilicon`, Universal `universal` (default) / `intel+applesilicon` / empty (no label)
 - Architecture detection and filename decoration are on by default; both can be disabled in Settings, and each DMG can opt out of the filename label
-- Adds the build date to the output filename (e.g. `MyApp v2.1.0 amd64 20260615.dmg`)
+- Configurable filename separator: hyphen `-` (default), space, or underscore `_`
+- Adds the build date to the output filename (e.g. `MyApp-v2.1.0-amd64-20260615.dmg`)
 - DMG volume name matches the filename
 - Configurable icon size when opening the DMG — presets (64 / 96 / 128 / 160), a custom size, or “No setting” to use the Finder default; remembered across launches
 - Configurable Finder window size — presets (480×320 / 640×400 / 800×500 / 1000×620), a custom size, or “No setting” to use the Finder default; remembered across launches
@@ -74,7 +75,7 @@ Options:
 
 The CLI applies the icon size, window size, architecture detection, and filename decoration settings saved in the app.
 
-Without `--output`, the DMG is written next to the app. If that folder isn't writable, it falls back to Downloads, and an existing name gets a numeric suffix (` 2`, ` 3`, …).
+Without `--output`, the DMG is written next to the app. If that folder isn't writable, it falls back to Downloads, and an existing name gets a numeric suffix using the selected separator (`-2`, `-3`, … with the default hyphen).
 
 ## How it works
 

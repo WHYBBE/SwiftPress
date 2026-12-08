@@ -65,12 +65,37 @@ struct SettingsView: View {
                         }
                     }
 
-                    Text(L10n.tr("settings.arch.example", settings.intelArchitectureLabel.rawValue))
+                    Text(L10n.tr(
+                        "settings.arch.example",
+                        settings.filenameSeparator.rawValue,
+                        settings.filenameSeparator.rawValue,
+                        settings.intelArchitectureLabel.rawValue,
+                        settings.filenameSeparator.rawValue
+                    ))
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
             } header: {
                 Text(L10n.tr("settings.arch.section"))
+            }
+
+            Section {
+                Picker(L10n.tr("settings.filename.separator"), selection: $settings.filenameSeparator) {
+                    ForEach(FilenameSeparator.allCases, id: \.self) { separator in
+                        Text(separator.title).tag(separator)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Text(L10n.tr("settings.filename.hint"))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                Text(filenameExample)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundColor(.secondary)
+            } header: {
+                Text(L10n.tr("settings.filename.section"))
             }
 
             Section {
@@ -96,9 +121,22 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 600)
+        .frame(width: 520, height: 660)
         .background(WindowTitleSetter(title: L10n.tr("settings.windowTitle")))
         .preferredColorScheme(settings.resolvedColorScheme)
+    }
+
+    private var filenameExample: String {
+        let separator = settings.filenameSeparator.rawValue
+        var parts = ["MyApp", "v1.2"]
+        if settings.isArchitectureDecorationActive {
+            let label = settings.architectureLabel(for: .universal)
+            if !label.isEmpty {
+                parts.append(label)
+            }
+        }
+        parts.append("20261208")
+        return parts.joined(separator: separator) + ".dmg"
     }
 
     private func addWatchPaths() {
