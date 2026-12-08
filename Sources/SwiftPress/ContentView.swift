@@ -79,13 +79,15 @@ struct ContentView: View {
     private var createTab: some View {
         ScrollView {
             VStack(spacing: 20) {
-                Text(L10n.tr("app.title"))
-                    .font(.title)
-                    .fontWeight(.bold)
+                VStack(spacing: 6) {
+                    Text(L10n.tr("app.title"))
+                        .font(.title)
+                        .fontWeight(.bold)
 
-                Text(L10n.tr("app.subtitle"))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    Text(L10n.tr("app.subtitle"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
 
                 VStack(spacing: 12) {
                     if let appURL = viewModel.appURL {
