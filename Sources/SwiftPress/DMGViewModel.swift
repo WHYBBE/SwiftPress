@@ -123,6 +123,8 @@ class DMGViewModel: ObservableObject {
     @Published private(set) var lastOutputURL: URL?
     /// 已选应用的主可执行文件架构。
     @Published private(set) var architecture: AppArchitecture?
+    /// 应用卡片刷新计数，用于强制重新读取图标等界面信息。
+    @Published private(set) var appRefreshCount = 0
 
     private var creationTask: Task<Void, Never>?
     private var outputWasChosen = false
@@ -146,6 +148,7 @@ class DMGViewModel: ObservableObject {
         guard !isCreating, AppBundle.isValid(at: url) else { return }
         appURL = url
         architecture = ArchitectureDetector.detect(at: url)
+        appRefreshCount += 1
         outputWasChosen = false
         outputURL = AppInfo.defaultOutputURL(for: url, architectureLabel: architectureFilenameLabel)
     }
@@ -162,6 +165,38 @@ class DMGViewModel: ObservableObject {
     func refreshDefaultOutput() {
         guard !isCreating, !outputWasChosen, let appURL else { return }
         outputURL = AppInfo.defaultOutputURL(for: appURL, architectureLabel: architectureFilenameLabel)
+    }
+
+    /// 重新读取已选应用的版本/架构，并刷新输出路径（同目录、版本或架构变化后使用）。
+    func refreshSelectedApp() {
+        guard !isCreating, let appURL else { return }
+        guard AppBundle.isValid(at: appURL) else {
+            errorMessage = L10n.tr("error.invalidApp", appURL.path)
+            return
+        }
+
+        errorMessage = nil
+        architecture = ArchitectureDetector.detect(at: appURL)
+        appRefreshCount += 1
+
+        if outputWasChosen, let currentOutput = outputURL {
+            // 保留手动选择的输出位置；目录已被删除时回到默认输出目录。
+            let directory = currentOutput.deletingLastPathComponent()
+            if FileManager.default.fileExists(atPath: directory.path) {
+                outputURL = currentOutput.standardizedFileURL
+            } else {
+                outputWasChosen = false
+                outputURL = AppInfo.defaultOutputURL(
+                    for: appURL,
+                    architectureLabel: architectureFilenameLabel
+                )
+            }
+        } else {
+            outputURL = AppInfo.defaultOutputURL(
+                for: appURL,
+                architectureLabel: architectureFilenameLabel
+            )
+        }
     }
 
     func chooseApp() {

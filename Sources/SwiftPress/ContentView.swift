@@ -91,6 +91,7 @@ struct ContentView: View {
                             Image(nsImage: NSWorkspace.shared.icon(forFile: appURL.path))
                                 .resizable()
                                 .frame(width: 48, height: 48)
+                                .id(viewModel.appRefreshCount)
                             VStack(alignment: .leading) {
                                 HStack(spacing: 6) {
                                     Text(appURL.deletingPathExtension().lastPathComponent)
@@ -110,6 +111,17 @@ struct ContentView: View {
                                     .truncationMode(.middle)
                             }
                             Spacer()
+                            Button {
+                                viewModel.refreshSelectedApp()
+                            } label: {
+                                Image(systemName: "arrow.clockwise")
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(viewModel.isCreating)
+                            .help(L10n.tr("drop.refresh"))
+                            .accessibilityLabel(L10n.tr("drop.refresh"))
+
                             Button {
                                 viewModel.clearApp()
                             } label: {

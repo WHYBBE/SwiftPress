@@ -26,6 +26,7 @@ A simple macOS DMG installer maker built with SwiftUI.
 - Automatically creates an `/Applications` symlink inside the DMG
 - Auto-reads the app version from `Info.plist` and includes it in the DMG filename
 - Detects the app architecture from its main executable (Intel / Apple Silicon / Universal)
+- Refresh the selected app to reload its version/architecture and refresh the output path
 - Optional architecture text decoration in the filename, with configurable labels: Intel `x64` / `amd64` (default) / `intel`, Apple Silicon `aarch64` (default) / `arm64` / `applesilicon`, Universal `universal` (default) / `intel+applesilicon` / empty (no label)
 - Architecture detection and filename decoration are on by default; both can be disabled in Settings, and each DMG can opt out of the filename label
 - Adds the build date to the output filename (e.g. `MyApp v2.1.0 amd64 20260615.dmg`)

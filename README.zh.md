@@ -24,6 +24,7 @@
 - 自动在 DMG 中创建 `/Applications` 替身
 - 自动读取 `Info.plist` 中的应用版本号，包含在 DMG 文件名中
 - 自动检测应用主可执行文件的架构（Intel / Apple Silicon / Universal）
+- 可一键刷新已选应用：重新读取版本/架构，并刷新输出路径
 - 可选的文件名架构文字修饰，标签可配置：Intel `x64` / `amd64`（默认）/ `intel`，Apple Silicon `aarch64`（默认）/ `arm64` / `applesilicon`，Universal `universal`（默认）/ `intel+applesilicon` / 空（不添加）
 - 架构检测与文字修饰默认开启，可在设置中分别关闭；每次制作也可以选择是否写入文件名
 - 在输出文件名中加入打包日期（如 `MyApp v2.1.0 amd64 20260615.dmg`）
