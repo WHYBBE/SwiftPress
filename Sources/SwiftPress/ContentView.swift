@@ -252,6 +252,11 @@ struct ContentView: View {
     private var advancedSettings: some View {
         DisclosureGroup(isExpanded: $advancedExpanded) {
             VStack(alignment: .leading, spacing: 14) {
+                Text(L10n.tr("advanced.group.appearance"))
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.secondary)
+
                 HStack(spacing: 8) {
                     Text(L10n.tr("settings.dmgIcon.title"))
                     Spacer()
@@ -292,8 +297,6 @@ struct ContentView: View {
                     }
                     .font(.callout)
                 }
-
-                Divider()
 
                 HStack(spacing: 8) {
                     Text(L10n.tr("settings.dmgWindow.title"))
@@ -345,68 +348,97 @@ struct ContentView: View {
 
                 Divider()
 
-                HStack(spacing: 16) {
-                    Text(L10n.tr("advanced.filename.title"))
-
-                    Spacer()
-
-                    Toggle(L10n.tr("advanced.filename.version"), isOn: $settings.includeVersionInFilename)
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-
-                    Toggle(L10n.tr("advanced.filename.date"), isOn: $settings.includeDateInFilename)
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-                }
-
                 HStack(spacing: 8) {
-                    Text(L10n.tr("advanced.filename.macAffix"))
-                    Text(settings.macAffix.rawValue)
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    Text(L10n.tr("advanced.group.filename"))
+                        .font(.caption)
+                        .fontWeight(.semibold)
                         .foregroundColor(.secondary)
 
-                    Spacer()
-
-                    Toggle(L10n.tr("advanced.arch.useInFilename"), isOn: $settings.includeMacAffix)
+                    Toggle("", isOn: $settings.includeFilenameDetails)
+                        .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.mini)
+                        .help(L10n.tr("advanced.filename.customize"))
+                        .accessibilityLabel(L10n.tr("advanced.filename.customize"))
+
+                    Spacer()
                 }
 
-                if settings.architectureDetectionEnabled {
-                    Divider()
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 16) {
+                        Text(L10n.tr("advanced.filename.versionDate"))
 
-                    HStack(spacing: 8) {
-                        Text(L10n.tr("advanced.arch.title"))
-                        if let architecture = viewModel.architecture {
-                            ArchitectureBadge(
-                                architecture: architecture,
-                                label: settings.architectureDisplayLabel(for: architecture),
-                                compact: false
-                            )
-                        } else if viewModel.appURL == nil {
-                            Text(L10n.tr("advanced.arch.noApp"))
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        } else {
-                            Text(L10n.tr("settings.arch.unknown"))
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
                         Spacer()
+
                         Toggle(
-                            L10n.tr("advanced.arch.useInFilename"),
-                            isOn: $settings.includeArchitectureInFilename
+                            L10n.tr("advanced.filename.version"),
+                            isOn: $settings.includeVersionInFilename
                         )
                         .toggleStyle(.switch)
                         .controlSize(.mini)
-                        .disabled(!settings.textDecorationEnabled)
+
+                        Toggle(
+                            L10n.tr("advanced.filename.date"),
+                            isOn: $settings.includeDateInFilename
+                        )
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
                     }
 
-                    if !settings.textDecorationEnabled {
-                        Text(L10n.tr("advanced.arch.decorationOff"))
-                            .font(.caption2)
+                    HStack(spacing: 8) {
+                        Text(L10n.tr("advanced.filename.macAffix"))
+                        Text(settings.macAffix.rawValue)
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundColor(.secondary)
+
+                        Spacer()
+
+                        Toggle(L10n.tr("advanced.arch.useInFilename"), isOn: $settings.includeMacAffix)
+                            .toggleStyle(.switch)
+                            .controlSize(.mini)
                     }
+
+                    if settings.architectureDetectionEnabled {
+                        HStack(spacing: 8) {
+                            Text(L10n.tr("advanced.arch.title"))
+                            if let architecture = viewModel.architecture {
+                                ArchitectureBadge(
+                                    architecture: architecture,
+                                    label: settings.architectureDisplayLabel(for: architecture),
+                                    compact: false
+                                )
+                            } else if viewModel.appURL == nil {
+                                Text(L10n.tr("advanced.arch.noApp"))
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            } else {
+                                Text(L10n.tr("settings.arch.unknown"))
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Toggle(
+                                L10n.tr("advanced.arch.useInFilename"),
+                                isOn: $settings.includeArchitectureInFilename
+                            )
+                            .toggleStyle(.switch)
+                            .controlSize(.mini)
+                            .disabled(!settings.textDecorationEnabled)
+                        }
+
+                        if !settings.textDecorationEnabled {
+                            Text(L10n.tr("advanced.arch.decorationOff"))
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                .disabled(!settings.includeFilenameDetails)
+
+                if !settings.includeFilenameDetails {
+                    Text(L10n.tr("advanced.filename.onlyAppName"))
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
             }
             .padding(.top, 10)

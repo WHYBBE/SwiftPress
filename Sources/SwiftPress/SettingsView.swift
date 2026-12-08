@@ -139,20 +139,22 @@ struct SettingsView: View {
     private var filenameExample: String {
         let separator = settings.filenameSeparator.rawValue
         var parts = ["MyApp"]
-        if settings.includeVersionInFilename {
-            parts.append("v1.2")
-        }
-        if settings.includeMacAffix {
-            parts.append(settings.macAffix.rawValue)
-        }
-        if settings.isArchitectureDecorationActive {
-            let label = settings.architectureLabel(for: .universal)
-            if !label.isEmpty {
-                parts.append(label)
+        if settings.includeFilenameDetails {
+            if settings.includeVersionInFilename {
+                parts.append("v1.2")
             }
-        }
-        if settings.includeDateInFilename {
-            parts.append("20261208")
+            if settings.includeMacAffix {
+                parts.append(settings.macAffix.rawValue)
+            }
+            if settings.isArchitectureDecorationActive {
+                let label = settings.architectureLabel(for: .universal)
+                if !label.isEmpty {
+                    parts.append(label)
+                }
+            }
+            if settings.includeDateInFilename {
+                parts.append("20261208")
+            }
         }
         return parts.joined(separator: separator) + ".dmg"
     }

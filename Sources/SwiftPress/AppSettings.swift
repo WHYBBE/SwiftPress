@@ -263,6 +263,7 @@ enum FilenamePreferences {
     static let includeDateKey = "include_date_in_filename"
     static let macAffixKey = "mac_affix"
     static let includeMacAffixKey = "include_mac_affix"
+    static let includeDetailsKey = "include_filename_details"
 
     static var separator: FilenameSeparator {
         guard let stored = Preferences.defaults.string(forKey: separatorKey) else {
@@ -271,6 +272,8 @@ enum FilenamePreferences {
         return FilenameSeparator(rawValue: stored) ?? .hyphen
     }
 
+    /// 文件名细节总开关：关闭时只保留应用名。
+    static var includesDetails: Bool { bool(includeDetailsKey, default: true) }
     static var includesVersion: Bool { bool(includeVersionKey, default: true) }
     static var includesDate: Bool { bool(includeDateKey, default: true) }
 
@@ -450,6 +453,16 @@ class AppSettings: ObservableObject {
         }
     }
 
+    /// 文件名细节总开关；关闭时只保留应用名。
+    @Published var includeFilenameDetails: Bool {
+        didSet {
+            Preferences.defaults.set(
+                includeFilenameDetails,
+                forKey: FilenamePreferences.includeDetailsKey
+            )
+        }
+    }
+
     /// 是否在文件名中包含版本号。
     @Published var includeVersionInFilename: Bool {
         didSet {
@@ -521,6 +534,7 @@ class AppSettings: ObservableObject {
             armArchitectureLabel.rawValue,
             universalArchitectureLabel.rawValue,
             filenameSeparator.rawValue,
+            String(describing: includeFilenameDetails),
             String(describing: includeVersionInFilename),
             String(describing: includeDateInFilename),
             String(describing: includeMacAffix),
@@ -568,6 +582,7 @@ class AppSettings: ObservableObject {
         self.armArchitectureLabel = ArchitecturePreferences.armLabel
         self.universalArchitectureLabel = ArchitecturePreferences.universalLabel
         self.filenameSeparator = FilenamePreferences.separator
+        self.includeFilenameDetails = FilenamePreferences.includesDetails
         self.includeVersionInFilename = FilenamePreferences.includesVersion
         self.includeDateInFilename = FilenamePreferences.includesDate
         self.includeMacAffix = FilenamePreferences.includesMacAffix

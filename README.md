@@ -32,6 +32,7 @@ A simple macOS DMG installer maker built with SwiftUI.
 - Architecture detection and filename decoration are on by default; both can be disabled in Settings, and each DMG can opt out of the filename label
 - Configurable filename separator: hyphen `-` (default), space, or underscore `_`
 - Version and date can each be toggled off for the filename from the main screen; both are on by default and remembered across launches
+- A master “Customize filename” switch groups version/date, Mac affix, and architecture options; turn it off to use only the app name
 - Optional Mac platform affix in the filename: toggle it on the main screen and choose `mac`, `macOS`, or `darwin` in Settings (e.g. `MyApp-v2.1.0-macOS-amd64-20260615.dmg`)
 - Adds the build date to the output filename (e.g. `MyApp-v2.1.0-amd64-20260615.dmg`)
 - DMG volume name matches the filename

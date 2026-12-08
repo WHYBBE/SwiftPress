@@ -170,6 +170,7 @@ class DMGViewModel: ObservableObject {
     /// 当前设置下写入文件名的架构标签。
     private var architectureFilenameLabel: String? {
         guard let architecture,
+              AppSettings.shared.includeFilenameDetails,
               AppSettings.shared.isArchitectureDecorationActive else {
             return nil
         }
@@ -182,15 +183,20 @@ class DMGViewModel: ObservableObject {
     }
 
     private var includesVersionInFilename: Bool {
-        AppSettings.shared.includeVersionInFilename
+        let settings = AppSettings.shared
+        return settings.includeFilenameDetails && settings.includeVersionInFilename
     }
 
     private var includesDateInFilename: Bool {
-        AppSettings.shared.includeDateInFilename
+        let settings = AppSettings.shared
+        return settings.includeFilenameDetails && settings.includeDateInFilename
     }
 
     private var macAffix: MacAffix? {
-        AppSettings.shared.includeMacAffix ? AppSettings.shared.macAffix : nil
+        let settings = AppSettings.shared
+        return settings.includeFilenameDetails && settings.includeMacAffix
+            ? settings.macAffix
+            : nil
     }
 
     private func makeDefaultOutputURL(for appURL: URL) -> URL {
@@ -670,13 +676,18 @@ enum CommandLineSupport {
             fail(L10n.tr("cli.error.notApp", appURL.path))
         }
 
+        let includesDetails = FilenamePreferences.includesDetails
         let outputURL = outputPath.map(fileURL) ?? AppInfo.defaultOutputURL(
             for: appURL,
-            architectureLabel: ArchitecturePreferences.filenameLabel(for: appURL),
+            architectureLabel: includesDetails
+                ? ArchitecturePreferences.filenameLabel(for: appURL)
+                : nil,
             separator: FilenamePreferences.separator,
-            includesVersion: FilenamePreferences.includesVersion,
-            includesDate: FilenamePreferences.includesDate,
-            macAffix: FilenamePreferences.includesMacAffix ? FilenamePreferences.macAffix : nil
+            includesVersion: includesDetails && FilenamePreferences.includesVersion,
+            includesDate: includesDetails && FilenamePreferences.includesDate,
+            macAffix: includesDetails && FilenamePreferences.includesMacAffix
+                ? FilenamePreferences.macAffix
+                : nil
         )
 
         do {
